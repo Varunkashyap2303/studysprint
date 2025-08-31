@@ -12,10 +12,11 @@ import {
   Timer,
   Brain,
 } from "lucide-react";
+import Link from "next/link";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 via-blue-25 to-white">
+    <div className="min-h-screen bg-gradient-to-b from-orange-50 via-orange-25 to-white">
       {/* Hero Section */}
       <section className="py-16 px-6 max-w-6xl mx-auto">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
@@ -71,7 +72,7 @@ export default function Home() {
                   <BookOpen className="w-8 h-8 text-blue-600" />
                 </div>
                 <h3 className="text-xl font-bold text-gray-900 mb-4">
-                  Back-to-School Package
+                  <Link href="/BTSPackage"> Back-to-School Package</Link>
                 </h3>
                 <p className="text-gray-600 leading-relaxed">
                   Get organized before school starts with executive routines,

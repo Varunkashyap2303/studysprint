@@ -1,0 +1,149 @@
+import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { ArrowLeft, Users, Plus, Phone, Mail } from "lucide-react";
+import { useState } from "react";
+
+export function SupportNetworkTool({ onBack }) {
+  const [contacts, setContacts] = useState([
+    {
+      id: "1",
+      name: "Ms. Johnson",
+      role: "Math Teacher",
+      phone: "(555) 123-4567",
+      email: "mjohnson@school.edu",
+      notes: "Available for extra help Tuesdays after school",
+    },
+  ]);
+
+  const addContact = () => {
+    const newContact = {
+      id: Date.now().toString(),
+      name: "",
+      role: "",
+      phone: "",
+      email: "",
+      notes: "",
+    };
+    setContacts([...contacts, newContact]);
+  };
+
+  const updateContact = (id, field, value) => {
+    setContacts(
+      contacts.map((contact) =>
+        contact.id === id ? { ...contact, [field]: value } : contact
+      )
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-background p-4">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Button variant="ghost" onClick={onBack} className="mb-4">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Package
+        </Button>
+
+        <div className="text-center space-y-2">
+          <div className="flex items-center justify-center space-x-2">
+            <Users className="h-8 w-8 text-primary" />
+            <h1>My Support Network</h1>
+          </div>
+          <p className="text-muted-foreground">
+            Keep track of the people who can help and support you
+          </p>
+        </div>
+
+        <div className="flex justify-between items-center">
+          <h2>My Contacts</h2>
+          <Button onClick={addContact}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Contact
+          </Button>
+        </div>
+
+        <div className="grid gap-4">
+          {contacts.map((contact) => (
+            <Card key={contact.id}>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2">
+                  <Input
+                    value={contact.name}
+                    onChange={(e) =>
+                      updateContact(contact.id, "name", e.target.value)
+                    }
+                    placeholder="Contact Name"
+                    className="text-lg font-medium"
+                  />
+                </CardTitle>
+                <CardDescription>
+                  <Input
+                    value={contact.role}
+                    onChange={(e) =>
+                      updateContact(contact.id, "role", e.target.value)
+                    }
+                    placeholder="Role (e.g., Teacher, Counselor, Friend)"
+                  />
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label
+                    htmlFor={`phone-${contact.id}`}
+                    className="flex items-center space-x-2"
+                  >
+                    <Phone className="h-4 w-4" />
+                    <span>Phone</span>
+                  </Label>
+                  <Input
+                    id={`phone-${contact.id}`}
+                    value={contact.phone}
+                    onChange={(e) =>
+                      updateContact(contact.id, "phone", e.target.value)
+                    }
+                    placeholder="Phone number"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label
+                    htmlFor={`email-${contact.id}`}
+                    className="flex items-center space-x-2"
+                  >
+                    <Mail className="h-4 w-4" />
+                    <span>Email</span>
+                  </Label>
+                  <Input
+                    id={`email-${contact.id}`}
+                    value={contact.email}
+                    onChange={(e) =>
+                      updateContact(contact.id, "email", e.target.value)
+                    }
+                    placeholder="Email address"
+                  />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor={`notes-${contact.id}`}>Notes</Label>
+                  <Input
+                    id={`notes-${contact.id}`}
+                    value={contact.notes}
+                    onChange={(e) =>
+                      updateContact(contact.id, "notes", e.target.value)
+                    }
+                    placeholder="How can they help? When are they available?"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

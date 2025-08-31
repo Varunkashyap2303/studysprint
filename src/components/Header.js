@@ -7,7 +7,9 @@ import Image from "next/image";
 export default function Header() {
   return (
     <header className="flex justify-between items-center p-6 max-w-6xl mx-auto">
-      <div className="text-2xl font-bold text-orange-500/80">StudySprint</div>
+      <div className="text-2xl font-bold text-orange-500/80">
+        <Link href="/">StudySprint</Link>
+      </div>
       <Image
         src={logo}
         alt="StudySprint Logo"
