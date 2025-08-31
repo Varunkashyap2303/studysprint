@@ -10,25 +10,25 @@ export default function Header() {
       <div className="text-2xl font-bold text-orange-500/80">
         <Link href="/">StudySprint</Link>
       </div>
-      <Image
+      {/* <Image
         src={logo}
         alt="StudySprint Logo"
         width={64}
         height={64}
         className="h-16 w-16"
-      />
+      /> */}
       <nav className="hidden md:flex gap-8">
         <Link
-          href="#about"
+          href="/"
           className="text-gray-600 hover:text-orange-500/80 transition-colors"
         >
-          About
+          Home
         </Link>
         <Link
-          href="#features"
+          href="/BTSPackage"
           className="text-gray-600 hover:text-orange-500/80 transition-colors"
         >
-          Features
+          BTS Package
         </Link>
       </nav>
     </header>

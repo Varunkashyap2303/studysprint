@@ -7,7 +7,6 @@ import { SelfAdvocacyTool } from "@/components/SelfAdvocacyTool";
 import { SupportNetworkTool } from "@/components/SupportNEtworkTool";
 import { GoalSettingTool } from "@/components/GoalSettingTool";
 import { SuperPowerTool } from "@/components/SuperPowerTool";
-// import { FloatingParticles } from "@/components/FloatingParticles";
 import { PDFExportButton } from "@/components/PDFExportButton";
 import {
   BookOpen,
@@ -18,23 +17,6 @@ import {
   Zap,
   Trophy,
 } from "lucide-react";
-
-// type ToolType =
-//   | "package"
-//   | "self-advocacy"
-//   | "support-network"
-//   | "goal-setting"
-//   | "super-power";
-
-// interface PackageItem {
-//   id: string;
-//   title: string;
-//   description: string;
-//   status: "Not Started" | "Started" | "Finished";
-//   tool: ToolType;
-//   icon: any;
-//   backgroundColor: string;
-// }
 
 const packageItems = [
   {
@@ -76,11 +58,6 @@ const packageItems = [
   },
 ];
 
-// export const metadata = {
-//   title: "StudySprint – Success Package",
-//   description: "Your ADHD-friendly toolkit for academic success.",
-// };
-
 export default function BTSPackagePage() {
   const [currentTool, setCurrentTool] = useState("package");
   const completedCount = packageItems.filter(
@@ -110,21 +87,18 @@ export default function BTSPackagePage() {
           <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-blue-100 opacity-20 float-2"></div>
         </div>
 
-        {/* Dynamic floating particles */}
-        {/* <FloatingParticles count={12} colorScheme="mixed" density="medium" /> */}
-
         <div className="relative max-w-4xl mx-auto text-center">
           {/* Logo/Icon */}
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-lg mb-8 hover:scale-105 transition-transform duration-300">
+          {/* <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-lg mb-8 hover:scale-105 transition-transform duration-300">
             <BookOpen
               className="h-8 w-8"
               style={{ color: "var(--orange-500)" }}
             />
-          </div>
+          </div> */}
 
           {/* Main Title */}
           <h1 className="text-5xl md:text-6xl font-bold text-gray-900 mb-6 tracking-tight">
-            StudySprint
+            Back to School
             <span
               className="block text-4xl md:text-5xl font-semibold mt-2"
               style={{ color: "var(--orange-500)" }}
@@ -159,9 +133,6 @@ export default function BTSPackagePage() {
 
       {/* Modern Progress Section */}
       <div className="relative py-16 px-4 bg-gray-50/50 overflow-hidden">
-        {/* Dynamic floating particles for progress section */}
-        {/* <FloatingParticles count={8} colorScheme="cool" density="light" /> */}
-
         <div className="relative max-w-6xl mx-auto z-10">
           {/* Section Header */}
           <div className="text-center mb-12">
@@ -198,9 +169,9 @@ export default function BTSPackagePage() {
               </div>
 
               {/* Progress Bar and Export Section */}
-              <div className="flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-6 flex-1 max-w-2xl">
+              <div className="flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-6 flex-1 w-full lg:max-w-2xl">
                 {/* Overall Progress Bar */}
-                <div className="flex-1 min-w-64">
+                <div className="flex-1 w-full md:px-8">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-700">
                       Overall Progress
