@@ -103,7 +103,7 @@ export function GoalSettingTool({ onBack }) {
             <h1>Goal Setting Wizard</h1>
           </div>
           <p className="text-muted-foreground">
-            Let's create a clear, achievable goal together
+            Let&#39;s create a clear, achievable goal together
           </p>
         </div>
 
