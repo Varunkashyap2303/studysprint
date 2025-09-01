@@ -341,7 +341,7 @@ export default function BTSPackagePage() {
 
           {/* Bottom CTA Section */}
           <div className="relative text-center mt-24 py-16 bg-gray-50 rounded-2xl overflow-hidden">
-            <div className="relative max-w-2xl mx-auto space-y-6 z-10">
+            <div className="relative max-w-2xl mx-auto space-y-6 z-10 px-4">
               <h3 className="text-2xl font-semibold text-gray-900">
                 Ready to Start Your Success Journey?
               </h3>
