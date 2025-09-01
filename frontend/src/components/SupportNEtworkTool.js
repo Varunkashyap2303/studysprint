@@ -11,7 +11,7 @@ import { Label } from "./ui/label";
 import { ArrowLeft, Users, Plus, Phone, Mail } from "lucide-react";
 import { useState } from "react";
 
-export function SupportNetworkTool({ onBack }) {
+export function SupportNetworkTool({ status, onComplete, onBack }) {
   const [contacts, setContacts] = useState([
     {
       id: "1",
@@ -52,8 +52,12 @@ export function SupportNetworkTool({ onBack }) {
         </Button>
 
         <div className="text-center space-y-2">
-          <div className="flex items-center justify-center space-x-2">
-            <Users className="h-8 w-8 text-primary" />
+          <div className="flex flex-col items-center justify-center space-x-2">
+            <img
+              src="/supportNetwork.svg"
+              alt="Support Network"
+              className="w-100 h-auto px-4"
+            />
             <h1>My Support Network</h1>
           </div>
           <p className="text-muted-foreground">
@@ -142,6 +146,13 @@ export function SupportNetworkTool({ onBack }) {
               </CardContent>
             </Card>
           ))}
+          <button
+            onClick={onComplete}
+            className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
+            disabled={status === "Finished"}
+          >
+            Task Completed!
+          </button>
         </div>
       </div>
     </div>

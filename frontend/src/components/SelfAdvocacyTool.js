@@ -9,7 +9,7 @@ import {
 import { Textarea } from "./ui/textarea";
 import { ArrowLeft, FileEdit } from "lucide-react";
 
-export function SelfAdvocacyTool({ onBack }) {
+export function SelfAdvocacyTool({ status, onComplete, onBack }) {
   return (
     <div className="min-h-screen bg-background p-4">
       <div className="max-w-4xl mx-auto space-y-6">
@@ -19,8 +19,12 @@ export function SelfAdvocacyTool({ onBack }) {
         </Button>
 
         <div className="text-center space-y-2">
-          <div className="flex items-center justify-center space-x-2">
-            <FileEdit className="h-8 w-8 text-primary" />
+          <div className="flex flex-col items-center justify-center space-x-2 space-y-4">
+            <img
+              src="/selfAdvocacy.svg"
+              alt="Self Advocacy"
+              className="w-100 h-auto px-4"
+            />
             <h1>Self-Advocacy Letter Templates</h1>
           </div>
           <p className="text-muted-foreground">
@@ -93,6 +97,13 @@ _______`}
               <Button className="w-full">Save Letter</Button>
             </CardContent>
           </Card>
+          <button
+            onClick={onComplete}
+            className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
+            disabled={status === "Finished"}
+          >
+            Task Completed!
+          </button>
         </div>
       </div>
     </div>
