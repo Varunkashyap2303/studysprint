@@ -8,6 +8,10 @@ import { SupportNetworkTool } from "@/components/SupportNEtworkTool";
 import { GoalSettingTool } from "@/components/GoalSettingTool";
 import { SuperPowerTool } from "@/components/SuperPowerTool";
 import { PDFExportButton } from "@/components/PDFExportButton";
+// import SelfAdvocacyIcon from "@/assets/selfAdvocacy.svg";
+// import SupportIcon from "@/assets/support network.svg";
+// import GoalIcon from "@/assets/goal.svg";
+// import StrengthIcon from "@/assets/strength.svg";
 import {
   BookOpen,
   CheckCircle,
@@ -27,6 +31,7 @@ const packageItems = [
     status: "Not Started",
     tool: "self-advocacy",
     icon: MessageSquare,
+    iconUrl: "/selfAdvocacy.svg",
     backgroundColor: "#EBF8FF",
   },
   {
@@ -36,6 +41,7 @@ const packageItems = [
     status: "Not Started",
     tool: "support-network",
     icon: Users,
+    iconUrl: "/support network.svg",
     backgroundColor: "#E6FFFA",
   },
   {
@@ -45,6 +51,7 @@ const packageItems = [
     status: "Not Started",
     tool: "goal-setting",
     icon: Target,
+    iconUrl: "/goal.svg",
     backgroundColor: "#FFF7ED",
   },
   {
@@ -54,6 +61,7 @@ const packageItems = [
     status: "Not Started",
     tool: "super-power",
     icon: Zap,
+    iconUrl: "/strength.svg",
     backgroundColor: "#FAF5FF",
   },
 ];
@@ -293,9 +301,6 @@ export default function BTSPackagePage() {
           <div className="floating-circle w-56 h-56 bg-gradient-to-br from-blue-100 to-teal-100 opacity-6 bottom-40 left-10 float-2"></div>
         </div>
 
-        {/* Dynamic floating particles */}
-        {/* <FloatingParticles count={15} colorScheme="mixed" density="medium" /> */}
-
         <div className="relative max-w-7xl mx-auto z-10">
           <div className="text-center mb-20">
             <h2 className="text-4xl font-semibold text-gray-900 mb-6">
@@ -320,7 +325,7 @@ export default function BTSPackagePage() {
                   title={item.title}
                   description={item.description}
                   status={item.status}
-                  icon={item.icon}
+                  iconUrl={item.iconUrl}
                   backgroundColor={item.backgroundColor}
                   isReversed={index % 2 === 1}
                   onClick={() => navigateToTool(item.tool)}
@@ -336,9 +341,6 @@ export default function BTSPackagePage() {
 
           {/* Bottom CTA Section */}
           <div className="relative text-center mt-24 py-16 bg-gray-50 rounded-2xl overflow-hidden">
-            {/* CTA section floating elements */}
-            {/* <FloatingParticles count={6} colorScheme="warm" density="light" /> */}
-
             <div className="relative max-w-2xl mx-auto space-y-6 z-10">
               <h3 className="text-2xl font-semibold text-gray-900">
                 Ready to Start Your Success Journey?

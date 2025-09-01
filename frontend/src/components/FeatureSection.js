@@ -4,7 +4,8 @@ export function FeatureSection({
   title,
   description,
   status,
-  icon: Icon,
+  icon,
+  iconUrl,
   backgroundColor,
   isReversed = false,
   onClick,
@@ -135,16 +136,20 @@ export function FeatureSection({
 
         {/* Main interface content */}
         <div className="absolute top-12 bottom-0 left-0 right-0 flex flex-col items-center justify-center p-8">
-          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-8 shadow-lg w-full border border-white/50 group-hover:scale-105 transition-transform duration-300">
-            <div className="text-center space-y-6">
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-lg w-full border border-white/50 group-hover:scale-105 transition-transform duration-300">
+            <div className="text-center space-y-4">
               {/* Icon with animated background */}
               <div className="relative">
                 <div
-                  className="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center shadow-md group-hover:shadow-lg transition-shadow duration-300"
-                  style={{ backgroundColor: getStatusColor(status) }}
+                  className="items-center justify-center rounded-2xl mx-auto flex shadow-md group-hover:shadow-lg transition-shadow duration-300 "
+                  // style={{ backgroundColor: getStatusColor(status) }}
                 >
-                  <Icon className="h-10 w-10 text-white" />
+                  <img src={iconUrl} className="h-30 w-30" />
                 </div>
+                {/* <div
+                    className="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center shadow-md group-hover:shadow-lg transition-shadow duration-300"
+                    style={{ backgroundColor: getStatusColor(status) }}
+                  ></div> */}
                 {status !== "Not Started" && (
                   <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-green-500 flex items-center justify-center">
                     <span className="text-white text-xs">✓</span>
@@ -152,7 +157,7 @@ export function FeatureSection({
                 )}
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <h4 className="text-xl font-bold text-gray-900">{title}</h4>
                 <p className="text-sm text-gray-600 font-medium">
                   {getStatusText(status)}
@@ -190,17 +195,10 @@ export function FeatureSection({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-20 items-center">
-      {isReversed ? (
-        <>
-          {visualSection}
-          {contentSection}
-        </>
-      ) : (
-        <>
-          {contentSection}
-          {visualSection}
-        </>
-      )}
+      <div className={`${isReversed ? "lg:order-2" : ""}`}>{visualSection}</div>
+      <div className={`${isReversed ? "lg:order-1" : ""}`}>
+        {contentSection}
+      </div>
     </div>
   );
 }
