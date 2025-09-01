@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { FeatureSection } from "@/components/FeatureSection";
 import { SelfAdvocacyTool } from "@/components/SelfAdvocacyTool";
-import { SupportNetworkTool } from "@/components/SupportNetworkTool";
+import { NetworkTool } from "@/components/NetworkTool";
 import { GoalSettingTool } from "@/components/GoalSettingTool";
 import { SuperPowerTool } from "@/components/SuperPowerTool";
 import { PDFExportButton } from "@/components/PDFExportButton";
@@ -105,7 +105,7 @@ export default function BTSPackagePage() {
 
   if (currentTool === "support-network")
     return (
-      <SupportNetworkTool
+      <NetworkTool
         status={getStatus("support-network")}
         onComplete={() => updateStatus("support-network", "Finished")}
         onBack={backToPackage}

@@ -11,7 +11,7 @@ import { Label } from "./ui/label";
 import { ArrowLeft, Users, Plus, Phone, Mail } from "lucide-react";
 import { useState } from "react";
 
-export function SupportNetworkTool({ status, onComplete, onBack }) {
+export function NetworkTool({ status, onComplete, onBack }) {
   const [contacts, setContacts] = useState([
     {
       id: "1",
