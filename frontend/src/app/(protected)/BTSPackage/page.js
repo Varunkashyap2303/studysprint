@@ -1,28 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FeatureSection } from "@/components/FeatureSection";
-import { ProgressTracker } from "@/components/ProgressTracker"; // 若未使用可移除
 import { SelfAdvocacyTool } from "@/components/SelfAdvocacyTool";
-import { SupportNetworkTool } from "@/components/SupportNEtworkTool";
+import { NetworkTool } from "@/components/NetworkTool";
 import { GoalSettingTool } from "@/components/GoalSettingTool";
 import { SuperPowerTool } from "@/components/SuperPowerTool";
 import { PDFExportButton } from "@/components/PDFExportButton";
-// import SelfAdvocacyIcon from "@/assets/selfAdvocacy.svg";
-// import SupportIcon from "@/assets/support network.svg";
-// import GoalIcon from "@/assets/goal.svg";
-// import StrengthIcon from "@/assets/strength.svg";
 import {
-  BookOpen,
   CheckCircle,
   MessageSquare,
   Users,
   Target,
   Zap,
   Trophy,
+  Icon,
 } from "lucide-react";
 
-const packageItems = [
+const InitialItems = [
   {
     id: "1",
     title: "Self-Advocacy",
@@ -41,7 +36,7 @@ const packageItems = [
     status: "Not Started",
     tool: "support-network",
     icon: Users,
-    iconUrl: "/support network.svg",
+    iconUrl: "/supportNetwork.svg",
     backgroundColor: "#E6FFFA",
   },
   {
@@ -68,21 +63,72 @@ const packageItems = [
 
 export default function BTSPackagePage() {
   const [currentTool, setCurrentTool] = useState("package");
-  const completedCount = packageItems.filter(
-    (i) => i.status === "Finished"
-  ).length;
+  const [items, setItems] = useState(InitialItems);
+  const completedCount = items.filter((i) => i.status === "Finished").length;
 
-  const navigateToTool = (tool) => setCurrentTool(tool);
+  // const navigateToTool = (tool) => setCurrentTool(tool);
   const backToPackage = () => setCurrentTool("package");
 
+  // start status
+
+  const navigateToTool = (tool) => {
+    if (getStatus(tool) === "Not Started") updateStatus(tool, "Started");
+    setCurrentTool(tool);
+  };
+
+  useEffect(() => {
+    const saved =
+      typeof window !== "undefined" ? localStorage.getItem("btsp_items") : null;
+    if (saved) setItems(JSON.parse(saved));
+  }, []);
+  useEffect(() => {
+    if (typeof window !== "undefined")
+      localStorage.setItem("btsp_items", JSON.stringify(items));
+  }, [items]);
+
+  const getStatus = (tool) =>
+    items.find((i) => i.tool === tool)?.status ?? "Not Started";
+
+  const updateStatus = (tool, next) => {
+    setItems((prev) =>
+      prev.map((i) => (i.tool === tool ? { ...i, status: next } : i))
+    );
+  };
   if (currentTool === "self-advocacy")
-    return <SelfAdvocacyTool onBack={backToPackage} />;
+    return (
+      <SelfAdvocacyTool
+        status={getStatus("self-advocacy")}
+        onComplete={() => updateStatus("self-advocacy", "Finished")}
+        onBack={backToPackage}
+      />
+    );
+
   if (currentTool === "support-network")
-    return <SupportNetworkTool onBack={backToPackage} />;
+    return (
+      <NetworkTool
+        status={getStatus("support-network")}
+        onComplete={() => updateStatus("support-network", "Finished")}
+        onBack={backToPackage}
+      />
+    );
+
   if (currentTool === "goal-setting")
-    return <GoalSettingTool onBack={backToPackage} />;
+    return (
+      <GoalSettingTool
+        status={getStatus("goal-setting")}
+        onComplete={() => updateStatus("goal-setting", "Finished")}
+        onBack={backToPackage}
+      />
+    );
+
   if (currentTool === "super-power")
-    return <SuperPowerTool onBack={backToPackage} />;
+    return (
+      <SuperPowerTool
+        status={getStatus("super-power")}
+        onComplete={() => updateStatus("super-power", "Finished")}
+        onBack={backToPackage}
+      />
+    );
 
   return (
     <div className="min-h-screen bg-calm-background">
@@ -170,7 +216,7 @@ export default function BTSPackagePage() {
                     className="text-3xl font-bold"
                     style={{ color: "var(--orange-500)" }}
                   >
-                    {Math.round((completedCount / packageItems.length) * 100)}%
+                    {Math.round((completedCount / items.length) * 100)}%
                   </div>
                   <div className="text-sm text-gray-500">Progress</div>
                 </div>
@@ -185,7 +231,7 @@ export default function BTSPackagePage() {
                       Overall Progress
                     </span>
                     <span className="text-sm text-gray-500">
-                      {completedCount} of {packageItems.length}
+                      {completedCount} of {items.length}
                     </span>
                   </div>
                   <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
@@ -193,9 +239,7 @@ export default function BTSPackagePage() {
                       className="h-full rounded-full transition-all duration-700 ease-out"
                       style={{
                         backgroundColor: "var(--orange-500)",
-                        width: `${
-                          (completedCount / packageItems.length) * 100
-                        }%`,
+                        width: `${(completedCount / items.length) * 100}%`,
                       }}
                     />
                   </div>
@@ -213,11 +257,11 @@ export default function BTSPackagePage() {
           </div>
 
           {/* Tool Progress Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {packageItems.map((item, index) => {
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {items.map((item, index) => {
               const isCompleted = item.status === "Finished";
               const isStarted = item.status === "Started";
-              const IconComponent = item.icon;
+              // const SmallIcon = item.icon;
 
               return (
                 <div
@@ -225,15 +269,10 @@ export default function BTSPackagePage() {
                   className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 cursor-pointer
                            hover:shadow-md hover:-translate-y-1 transition-all duration-300 group"
                   onClick={() => navigateToTool(item.tool)}
+                  style={{ backgroundColor: item.backgroundColor }}
                 >
                   {/* Tool Icon & Status */}
                   <div className="flex items-center justify-between mb-4">
-                    <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform duration-300"
-                      style={{ backgroundColor: item.backgroundColor }}
-                    >
-                      <IconComponent className="h-6 w-6 text-gray-700" />
-                    </div>
                     <div className="flex items-center space-x-2">
                       {isCompleted && (
                         <CheckCircle className="h-5 w-5 text-green-500" />
@@ -314,8 +353,8 @@ export default function BTSPackagePage() {
           </div>
 
           {/* Alternating Feature Sections */}
-          <div className="space-y-24">
-            {packageItems.map((item, index) => (
+          <div className="space-y-24 px-4">
+            {items.map((item, index) => (
               <div
                 key={item.id}
                 className="animate-in slide-in-from-bottom duration-700"
@@ -330,7 +369,7 @@ export default function BTSPackagePage() {
                   isReversed={index % 2 === 1}
                   onClick={() => navigateToTool(item.tool)}
                 />
-                {index < packageItems.length - 1 && (
+                {index < items.length - 1 && (
                   <div className="mt-24">
                     <div className="w-full h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent" />
                   </div>
@@ -352,7 +391,7 @@ export default function BTSPackagePage() {
               <div className="flex justify-center space-x-4 pt-4">
                 <Trophy className="h-6 w-6 text-orange-500" />
                 <span className="text-lg font-medium text-gray-700">
-                  {completedCount} of {packageItems.length} tools completed
+                  {completedCount} of {items.length} tools completed
                 </span>
               </div>
             </div>

@@ -12,7 +12,7 @@ import { Textarea } from "./ui/textarea";
 import { ArrowLeft, Target, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState } from "react";
 
-export function GoalSettingTool({ onBack }) {
+export function GoalSettingTool({ status, onComplete, onBack }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [goal, setGoal] = useState({
     what: "",
@@ -98,8 +98,12 @@ export function GoalSettingTool({ onBack }) {
         </Button>
 
         <div className="text-center space-y-2">
-          <div className="flex items-center justify-center space-x-2">
-            <Target className="h-8 w-8 text-primary" />
+          <div className="flex flex-col items-center justify-center space-x-2 space-y-2">
+            <img
+              src="/goal.svg"
+              alt="Goal Setting"
+              className="w-90 h-auto px-4"
+            />
             <h1>Goal Setting Wizard</h1>
           </div>
           <p className="text-muted-foreground">
@@ -212,6 +216,13 @@ export function GoalSettingTool({ onBack }) {
             </CardContent>
           </Card>
         )}
+        <button
+          onClick={onComplete}
+          className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
+          disabled={status === "Finished"}
+        >
+          Task Completed!
+        </button>
       </div>
     </div>
   );

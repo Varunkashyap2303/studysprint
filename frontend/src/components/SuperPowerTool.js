@@ -105,7 +105,7 @@ const strengths = [
   },
 ];
 
-export function SuperPowerTool({ onBack }) {
+export function SuperPowerTool({ status, onComplete, onBack }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedStrengths, setSelectedStrengths] = useState([]);
 
@@ -143,8 +143,12 @@ export function SuperPowerTool({ onBack }) {
         </Button>
 
         <div className="text-center space-y-2">
-          <div className="flex items-center justify-center space-x-2">
-            <Star className="h-8 w-8 text-primary" />
+          <div className="flex flex-col items-center justify-center space-x-2 space-y-2">
+            <img
+              src="/strength.svg"
+              alt="Strength"
+              className="w-100 h-auto px-4"
+            />
             <h1>Find My Super Powers</h1>
           </div>
           <p className="text-muted-foreground">
@@ -236,6 +240,13 @@ export function SuperPowerTool({ onBack }) {
             </CardContent>
           </Card>
         )}
+        <button
+          onClick={onComplete}
+          className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
+          disabled={status === "Finished"}
+        >
+          Task Completed!
+        </button>
       </div>
     </div>
   );
