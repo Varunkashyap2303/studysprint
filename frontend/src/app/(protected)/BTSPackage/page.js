@@ -16,6 +16,7 @@ import {
   Trophy,
   Icon,
 } from "lucide-react";
+import AdvocacyComposer from "@/components/AdvocacyTemplate";
 
 const InitialItems = [
   {
@@ -101,6 +102,7 @@ export default function BTSPackagePage() {
         onComplete={() => updateStatus("self-advocacy", "Finished")}
         onBack={backToPackage}
       />
+      // <AdvocacyComposer />
     );
 
   if (currentTool === "support-network")

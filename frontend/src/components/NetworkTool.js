@@ -8,7 +8,7 @@ import {
 } from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import { ArrowLeft, Users, Plus, Phone, Mail } from "lucide-react";
+import { ArrowLeft, Users, Plus, Phone, Mail, X } from "lucide-react";
 import { useState } from "react";
 
 export function NetworkTool({ status, onComplete, onBack }) {
@@ -86,6 +86,7 @@ export function NetworkTool({ status, onComplete, onBack }) {
                     placeholder="Contact Name"
                     className="text-lg font-medium"
                   />
+                  <X className="h-4 w-4 cursor-pointer" />
                 </CardTitle>
                 <CardDescription>
                   <Input

@@ -18,14 +18,16 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
     what: "",
     why: "",
     when: "",
-    how: "",
+    howMonthly: "",
+    howWeekly: "",
+    howDaily: "",
     obstacles: "",
     support: "",
   });
 
   const steps = [
     {
-      title: "What is your goal?",
+      title: "What is my Semester goal?",
       description: "Be specific about what you want to achieve",
       field: "what",
       placeholder:
@@ -48,11 +50,24 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
       type: "input",
     },
     {
-      title: "How will you work toward this goal?",
+      title: "How will you work toward this goal in a monthly action?",
       description: "Break down the specific actions you'll take",
-      field: "how",
-      placeholder:
-        "Example: Attend study sessions twice a week, complete all homework, ask questions when I don't understand",
+      field: "how monthly",
+      placeholder: "Example: Review notes and practice",
+      type: "textarea",
+    },
+    {
+      title: "How will you work toward this goal in a weekly action?",
+      description: "Break down the specific actions you'll take",
+      field: "how weekly",
+      placeholder: "Do 5 extra problems",
+      type: "textarea",
+    },
+    {
+      title: "How will you work toward this goal in a daily action?",
+      description: "Break down the specific actions you'll take",
+      field: "how daily",
+      placeholder: "15 minutes on drills",
       type: "textarea",
     },
     {
@@ -198,9 +213,19 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
                   <strong>When:</strong> {goal.when}
                 </p>
               )}
-              {goal.how && (
+              {goal.howMonthly && (
                 <p>
-                  <strong>How:</strong> {goal.how}
+                  <strong>How (Monthly):</strong> {goal.howMonthly}
+                </p>
+              )}
+              {goal.howWeekly && (
+                <p>
+                  <strong>How (Weekly):</strong> {goal.howWeekly}
+                </p>
+              )}
+              {goal.howDaily && (
+                <p>
+                  <strong>How (Daily):</strong> {goal.howDaily}
                 </p>
               )}
               {goal.obstacles && (
