@@ -8,6 +8,7 @@ import {
 } from "./ui/card";
 import { ArrowLeft, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { jsPDF } from "jspdf";
 
 const strengths = [
   {
@@ -134,6 +135,88 @@ export function SuperPowerTool({ status, onComplete, onBack }) {
 
   const isSelected = selectedStrengths.includes(currentStrength.name);
 
+  const exportStrengthsAsPDF = () => {
+    const chosen = selectedStrengths.length
+      ? strengths.filter((s) => selectedStrengths.includes(s.name))
+      : strengths; // fallback: export all
+
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const margin = 48;
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const usable = pageW - margin * 2;
+    const lineH = 18;
+
+    const wrap = (t) => doc.splitTextToSize(String(t || ""), usable);
+    let y = margin;
+
+    // Title
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("My Super Powers", margin, y);
+    y += 26;
+
+    doc.setFontSize(12);
+
+    chosen.forEach((s, i) => {
+      // Section header
+      if (y + lineH > pageH - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.setFont("Helvetica", "bold");
+      doc.text(`${i + 1}. ${s.name}`, margin, y);
+      y += lineH;
+
+      // Description
+      doc.setFont("Helvetica", "normal");
+      const desc = wrap(s.description);
+      desc.forEach((line) => {
+        if (y + lineH > pageH - margin) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.text(line, margin, y);
+        y += lineH;
+      });
+
+      // Examples
+      if (s.examples?.length) {
+        y += 6;
+        doc.setFont("Helvetica", "bold");
+        if (y + lineH > pageH - margin) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.text("This might look like:", margin, y);
+        y += lineH;
+
+        doc.setFont("Helvetica", "normal");
+        s.examples.forEach((ex) => {
+          const bullet = "• " + ex;
+          const lines = wrap(bullet);
+          lines.forEach((line) => {
+            if (y + lineH > pageH - margin) {
+              doc.addPage();
+              y = margin;
+            }
+            doc.text(line, margin, y);
+            y += lineH;
+          });
+        });
+      }
+
+      // divider
+      y += 10;
+      doc.setDrawColor(220);
+      doc.line(margin, y, pageW - margin, y);
+      y += 16;
+    });
+
+    const ts = new Date().toISOString().slice(0, 10);
+    doc.save(`super-powers-${ts}.pdf`);
+  };
+
   return (
     <div className="min-h-screen bg-background p-4">
       <div className="max-w-2xl mx-auto space-y-6">
@@ -207,7 +290,9 @@ export function SuperPowerTool({ status, onComplete, onBack }) {
               </Button>
 
               {isLastStrength ? (
-                <Button>View My Strengths ({selectedStrengths.length})</Button>
+                <Button disabled>
+                  Export My Strengths ({selectedStrengths.length})
+                </Button>
               ) : (
                 <Button onClick={nextStrength}>
                   Next
@@ -240,13 +325,25 @@ export function SuperPowerTool({ status, onComplete, onBack }) {
             </CardContent>
           </Card>
         )}
-        <button
-          onClick={onComplete}
-          className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
-          disabled={status === "Finished"}
-        >
-          Task Completed!
-        </button>
+        <div className="mt-2 flex flex-col sm:flex-row gap-3 justify-center">
+          <button
+            onClick={exportStrengthsAsPDF}
+            className="inline-flex items-center justify-center px-5 py-2.5
+               rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition"
+          >
+            Export as PDF
+          </button>
+
+          <button
+            onClick={onComplete}
+            className="inline-flex items-center justify-center px-5 py-2.5
+               rounded-lg bg-gray-500/70 text-white hover:bg-gray-700 transition
+               disabled:opacity-50"
+            disabled={status === "Finished"}
+          >
+            Task Completed!
+          </button>
+        </div>
       </div>
     </div>
   );

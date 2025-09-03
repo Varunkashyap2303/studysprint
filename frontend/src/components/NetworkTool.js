@@ -8,8 +8,9 @@ import {
 } from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import { ArrowLeft, Users, Plus, Phone, Mail, X } from "lucide-react";
+import { ArrowLeft, Users, Plus, Phone, Mail, X, Download } from "lucide-react";
 import { useState } from "react";
+import { jsPDF } from "jspdf";
 
 export function NetworkTool({ status, onComplete, onBack }) {
   const [contacts, setContacts] = useState([
@@ -43,6 +44,64 @@ export function NetworkTool({ status, onComplete, onBack }) {
     );
   };
 
+  const deleteContact = (id) => {
+    setContacts((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const exportContactsAsPDF = () => {
+    if (!contacts.length) {
+      alert("No contacts to export yet.");
+      return;
+    }
+
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const margin = 48;
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const usableW = pageW - margin * 2;
+    const lineH = 20;
+
+    let y = margin;
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("My Support Network", margin, y);
+    y += 30;
+
+    contacts.forEach((c, i) => {
+      const lines = [
+        `Name: ${c.name || "—"}`,
+        `Role: ${c.role || "—"}`,
+        `Phone: ${c.phone || "—"}`,
+        `Email: ${c.email || "—"}`,
+        `Notes: ${c.notes || "—"}`,
+      ];
+
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(12);
+
+      lines.forEach((line) => {
+        if (y + lineH > pageH - margin) {
+          doc.addPage();
+          y = margin;
+        }
+        const wrapped = doc.splitTextToSize(line, usableW);
+        doc.text(wrapped, margin, y);
+        y += lineH;
+      });
+
+      y += 10; // extra spacing between contacts
+      if (i < contacts.length - 1) {
+        doc.setDrawColor(200);
+        doc.line(margin, y, pageW - margin, y);
+        y += 20;
+      }
+    });
+
+    const ts = new Date().toISOString().slice(0, 10);
+    doc.save(`support-network-${ts}.pdf`);
+  };
+
   return (
     <div className="min-h-screen bg-background p-4">
       <div className="max-w-4xl mx-auto space-y-6">
@@ -73,10 +132,19 @@ export function NetworkTool({ status, onComplete, onBack }) {
           </Button>
         </div>
 
-        <div className="grid gap-4">
+        <div className="grid gap-6">
           {contacts.map((contact) => (
-            <Card key={contact.id}>
+            <Card key={contact.id} className="relative p-6 pr-10">
               <CardHeader>
+                {/* X button in the corner */}
+                <button
+                  onClick={() => deleteContact(contact.id)}
+                  className="absolute top-2 right-2 text-gray-400 hover:text-red-500 pt-4 pr-4"
+                  aria-label="Delete contact"
+                >
+                  <X className="h-5 w-5 " />
+                </button>
+
                 <CardTitle className="flex items-center space-x-2">
                   <Input
                     value={contact.name}
@@ -86,7 +154,6 @@ export function NetworkTool({ status, onComplete, onBack }) {
                     placeholder="Contact Name"
                     className="text-lg font-medium"
                   />
-                  <X className="h-4 w-4 cursor-pointer" />
                 </CardTitle>
                 <CardDescription>
                   <Input
@@ -147,9 +214,21 @@ export function NetworkTool({ status, onComplete, onBack }) {
               </CardContent>
             </Card>
           ))}
+        </div>
+        <div className="mt-2 flex flex-col sm:flex-row gap-3 justify-center">
+          <button
+            onClick={exportContactsAsPDF}
+            className="inline-flex items-center justify-center px-5 py-2.5
+               rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition"
+          >
+            Export as PDF
+          </button>
+
           <button
             onClick={onComplete}
-            className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
+            className="inline-flex items-center justify-center px-5 py-2.5
+               rounded-lg bg-gray-500/70 text-white hover:bg-gray-700 transition
+               disabled:opacity-50"
             disabled={status === "Finished"}
           >
             Task Completed!
