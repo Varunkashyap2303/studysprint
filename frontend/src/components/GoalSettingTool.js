@@ -11,6 +11,7 @@ import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { ArrowLeft, Target, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState } from "react";
+import { jsPDF } from "jspdf";
 
 export function GoalSettingTool({ status, onComplete, onBack }) {
   const [currentStep, setCurrentStep] = useState(0);
@@ -52,21 +53,21 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
     {
       title: "How will you work toward this goal in a monthly action?",
       description: "Break down the specific actions you'll take",
-      field: "how monthly",
+      field: "howMonthly",
       placeholder: "Example: Review notes and practice",
       type: "textarea",
     },
     {
       title: "How will you work toward this goal in a weekly action?",
       description: "Break down the specific actions you'll take",
-      field: "how weekly",
+      field: "howWeekly",
       placeholder: "Do 5 extra problems",
       type: "textarea",
     },
     {
       title: "How will you work toward this goal in a daily action?",
       description: "Break down the specific actions you'll take",
-      field: "how daily",
+      field: "howDaily",
       placeholder: "15 minutes on drills",
       type: "textarea",
     },
@@ -102,6 +103,59 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
 
   const updateGoal = (field, value) => {
     setGoal({ ...goal, [field]: value });
+  };
+
+  const exportGoalAsPDF = () => {
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const margin = 48;
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const usable = pageW - margin * 2;
+    const lineH = 18;
+
+    const addSection = (label, value) => {
+      if (!value) return;
+      if (cursorY + lineH * 2 > pageH - margin) {
+        doc.addPage();
+        cursorY = margin;
+      }
+      doc.setFont("Helvetica", "bold");
+      doc.text(label, margin, cursorY);
+      cursorY += lineH;
+      doc.setFont("Helvetica", "normal");
+      const wrapped = doc.splitTextToSize(String(value), usable);
+      wrapped.forEach((ln) => {
+        if (cursorY + lineH > pageH - margin) {
+          doc.addPage();
+          cursorY = margin;
+        }
+        doc.text(ln, margin, cursorY);
+        cursorY += lineH;
+      });
+      cursorY += 8;
+      doc.setDrawColor(220);
+      doc.line(margin, cursorY, pageW - margin, cursorY);
+      cursorY += 14;
+    };
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text("Goal Setting Summary", margin, margin);
+    doc.setFontSize(12);
+
+    let cursorY = margin + 26;
+
+    addSection("What", goal.what);
+    addSection("Why", goal.why);
+    addSection("When", goal.when);
+    addSection("Monthly Actions", goal.howMonthly);
+    addSection("Weekly Actions", goal.howWeekly);
+    addSection("Daily Actions", goal.howDaily);
+    addSection("Obstacles", goal.obstacles);
+    addSection("Support", goal.support);
+
+    const ts = new Date().toISOString().slice(0, 10);
+    doc.save(`goal-summary-${ts}.pdf`);
   };
 
   return (
@@ -181,7 +235,7 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
               </Button>
 
               {isLastStep ? (
-                <Button>Save Goal</Button>
+                <Button disabled>Export your goal now!</Button>
               ) : (
                 <Button onClick={nextStep}>
                   Next
@@ -241,13 +295,24 @@ export function GoalSettingTool({ status, onComplete, onBack }) {
             </CardContent>
           </Card>
         )}
-        <button
-          onClick={onComplete}
-          className="px-4 py-2 bg-orange-500 text-white rounded disabled:opacity-50"
-          disabled={status === "Finished"}
-        >
-          Task Completed!
-        </button>
+        <div className="mt-2 flex flex-col sm:flex-row gap-3 justify-center">
+          <button
+            onClick={exportGoalAsPDF}
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg
+                       bg-orange-500 text-white hover:bg-orange-600 transition"
+          >
+            Export as PDF
+          </button>
+
+          <button
+            onClick={onComplete}
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg
+                       bg-gray-500/70 text-white hover:bg-gray-700 transition disabled:opacity-50"
+            disabled={status === "Finished"}
+          >
+            Task Completed!
+          </button>
+        </div>
       </div>
     </div>
   );
