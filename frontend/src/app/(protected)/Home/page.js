@@ -1,11 +1,6 @@
 import React from "react";
-<<<<<<< HEAD
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-=======
-import Button from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
->>>>>>> 5dc0dfc (fix: code base restructure)
 import hero from "@/assets/hero.jpeg";
 import Image from "next/image";
 import {
