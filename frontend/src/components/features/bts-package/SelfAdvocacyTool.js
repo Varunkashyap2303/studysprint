@@ -1,15 +1,7 @@
 import AdvocacyComposer from "./AdvocacyTemplate";
-import { Button } from "./ui/button";
+import { Button } from "@ui/button";
 import { useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
-import { Textarea } from "./ui/textarea";
-import { ArrowLeft, FileEdit } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 export function SelfAdvocacyTool({ status, onComplete, onBack }) {
   const [exportFn, setExportFn] = useState(null);

@@ -1,13 +1,13 @@
-import { Button } from "./ui/button";
+import { Button } from "@ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "./ui/card";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
+} from "@ui/card";
+import { Input } from "@ui/input";
+import { Label } from "@ui/label";
 import { ArrowLeft, Users, Plus, Phone, Mail, X, Download } from "lucide-react";
 import { useState } from "react";
 import { jsPDF } from "jspdf";

@@ -1,6 +1,6 @@
 import React from "react";
-import Button from "@/components/Button";
-import { Card, CardContent } from "@/components/Card";
+import Button from "@/components/ui/Button";
+import { Card, CardContent } from "@/components/ui/Card";
 import hero from "@/assets/hero.jpeg";
 import Image from "next/image";
 import {
