@@ -42,7 +42,7 @@ export function SelfAdvocacyTool({ status, onComplete, onBack }) {
             onClick={() => exportFn?.()}
             disabled={!exportFn}
             className="inline-flex items-center justify-center px-5 py-2.5
-                     rounded-lg bg-orange-500 text-white hover:bg-orange-500/80 transition"
+               rounded-lg bg-orange-500 text-white hover:bg-orange-600 transition"
           >
             Export as PDF
           </button>

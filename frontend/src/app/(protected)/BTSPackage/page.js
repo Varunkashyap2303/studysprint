@@ -1,12 +1,12 @@
 "use client";
 
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { FeatureSection } from "@/components/FeatureSection";
 import { SelfAdvocacyTool } from "@/components/SelfAdvocacyTool";
 import { NetworkTool } from "@/components/NetworkTool";
 import { GoalSettingTool } from "@/components/GoalSettingTool";
 import { SuperPowerTool } from "@/components/SuperPowerTool";
-import { PDFExportButton } from "@/components/PDFExportButton";
 import {
   CheckCircle,
   MessageSquare,
@@ -14,9 +14,7 @@ import {
   Target,
   Zap,
   Trophy,
-  Icon,
 } from "lucide-react";
-import AdvocacyComposer from "@/components/AdvocacyTemplate";
 
 const InitialItems = [
   {
@@ -63,18 +61,26 @@ const InitialItems = [
 ];
 
 export default function BTSPackagePage() {
-  const [currentTool, setCurrentTool] = useState("package");
   const [items, setItems] = useState(InitialItems);
   const completedCount = items.filter((i) => i.status === "Finished").length;
 
-  // const navigateToTool = (tool) => setCurrentTool(tool);
-  const backToPackage = () => setCurrentTool("package");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const currentTool = searchParams.get("tool") ?? "package";
+
+  const backToPackage = () => {
+    router.push(pathname, { scroll: false });
+  };
 
   // start status
-
   const navigateToTool = (tool) => {
     if (getStatus(tool) === "Not Started") updateStatus(tool, "Started");
-    setCurrentTool(tool);
+
+    const params = new URLSearchParams(searchParams);
+    params.set("tool", tool);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   useEffect(() => {
@@ -82,6 +88,7 @@ export default function BTSPackagePage() {
       typeof window !== "undefined" ? localStorage.getItem("btsp_items") : null;
     if (saved) setItems(JSON.parse(saved));
   }, []);
+
   useEffect(() => {
     if (typeof window !== "undefined")
       localStorage.setItem("btsp_items", JSON.stringify(items));
@@ -102,7 +109,6 @@ export default function BTSPackagePage() {
         onComplete={() => updateStatus("self-advocacy", "Finished")}
         onBack={backToPackage}
       />
-      // <AdvocacyComposer />
     );
 
   if (currentTool === "support-network")
@@ -246,14 +252,7 @@ export default function BTSPackagePage() {
                     />
                   </div>
                 </div>
-
-                {/* PDF Export Button */}
-                <div className="flex-shrink-0">
-                  {/* <PDFExportButton
-                    packageItems={packageItems}
-                    completedCount={completedCount}
-                  /> */}
-                </div>
+                <div className="flex-shrink-0"></div>
               </div>
             </div>
           </div>
