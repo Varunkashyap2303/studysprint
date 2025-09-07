@@ -2,7 +2,10 @@
   "compilerOptions": {
     "jsx": "react",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@features/*": ["./src/components/features/*"],
+      "@ui/*": ["./src/components/ui/*"],
+      "@layouts/*": ["./src/components/layout/*"]
     }
   }
 }

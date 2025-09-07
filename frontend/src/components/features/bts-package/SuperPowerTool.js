@@ -1,11 +1,11 @@
-import { Button } from "./ui/button";
+import { Button } from "@ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "./ui/card";
+} from "@ui/card";
 import { ArrowLeft, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { jsPDF } from "jspdf";

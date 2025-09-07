@@ -1,7 +1,7 @@
 "use client";
 import { Heart, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "./AuthProvider";
+import { useAuth } from "@features/auth/AuthProvider";
 
 export default function Footer() {
   const { logout } = useAuth();

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "./AuthProvider";
+import { useAuth } from "@features/auth/AuthProvider";
 
 export default function RequireAuth({ children }) {
   const { isLoggedIn, loading } = useAuth();

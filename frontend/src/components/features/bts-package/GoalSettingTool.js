@@ -1,14 +1,14 @@
-import { Button } from "./ui/button";
+import { Button } from "@ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "./ui/card";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Textarea } from "./ui/textarea";
+} from "@ui/card";
+import { Input } from "@ui/input";
+import { Label } from "@ui/label";
+import { Textarea } from "@ui/textarea";
 import { ArrowLeft, Target, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { jsPDF } from "jspdf";
