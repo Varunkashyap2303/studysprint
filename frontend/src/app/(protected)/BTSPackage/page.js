@@ -2,11 +2,11 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { FeatureSection } from "@/components/FeatureSection";
-import { SelfAdvocacyTool } from "@/components/SelfAdvocacyTool";
-import { NetworkTool } from "@/components/NetworkTool";
-import { GoalSettingTool } from "@/components/GoalSettingTool";
-import { SuperPowerTool } from "@/components/SuperPowerTool";
+import { FeatureSection } from "@/components/features/bts-package/FeatureSection";
+import { SelfAdvocacyTool } from "@/components/features/bts-package/SelfAdvocacyTool";
+import { NetworkTool } from "@/components/features/bts-package/NetworkTool";
+import { GoalSettingTool } from "@/components/features/bts-package/GoalSettingTool";
+import { SuperPowerTool } from "@/components/features/bts-package/SuperPowerTool";
 import {
   CheckCircle,
   MessageSquare,
