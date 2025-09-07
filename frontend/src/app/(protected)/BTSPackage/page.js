@@ -15,6 +15,7 @@ import {
   Zap,
   Trophy,
 } from "lucide-react";
+import AdvocacyComposer from "@/components/features/bts-package/AdvocacyTemplate";
 
 const InitialItems = [
   {
