@@ -85,34 +85,52 @@ export default function Home() {
             </Link>
             {/* disable animation for now, enable after the function is implemented */}
             <Card className="group hover:shadow-xl transition-all duration-300  border-none shadow-lg">
-              <CardContent className="p-8 text-center">
-                <div className="w-16 h-16 mx-auto mb-6 bg-green-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
-                  <Timer className="w-8 h-8 text-green-600" />
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-4">
-                  Study Sprint
-                </h3>
-                <p className="text-gray-600 leading-relaxed">
-                  Use short, focused sprints to tackle tasks effectively.
-                  Includes built-in breaks and rewards to keep you motivated and
-                  on track.
-                </p>
-              </CardContent>
+              <div className="relative">  {/* anchor for the badge */}
+                <CardContent className="p-8 text-center relative">
+                  {/* Badge */}
+                  <span
+                    aria-label="Coming soon"
+                    className="absolute top-2 right-2 select-none bg-gradient-to-r from-orange-500 to-amber-400 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full shadow-sm pointer-events-none"
+                  >
+                    Coming soon!
+                  </span>
+                  <div className="w-16 h-16 mx-auto mb-6 bg-green-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
+                    <Timer className="w-8 h-8 text-green-600" />
+                  </div>
+                  <h3 className="text-xl font-bold text-gray-900 mb-4">
+                    Study Sprint
+                  </h3>
+                  <p className="text-gray-600 leading-relaxed">
+                    Use short, focused sprints to tackle tasks effectively.
+                    Includes built-in breaks and rewards to keep you motivated and
+                    on track.
+                  </p>
+                </CardContent>
+              </div>
             </Card>
 
             <Card className="group hover:shadow-xl transition-all duration-300 border-none shadow-lg md:col-span-2 lg:col-span-1">
-              <CardContent className="p-8 text-center">
-                <div className="w-16 h-16 mx-auto mb-6 bg-yellow-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
-                  <Brain className="w-8 h-8 text-yellow-600" />
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-4">
-                  Interactive Learning
-                </h3>
-                <p className="text-gray-600 leading-relaxed">
-                  Turn your study materials into interactive quizzes and puzzles
-                  to reduce overwhelm and make learning fun and engaging.
-                </p>
-              </CardContent>
+              <div className="relative">  {/* anchor for the badge */}
+                <CardContent className="p-8 text-center relative">
+                  {/* Badge */}
+                  <span
+                    aria-label="Coming soon"
+                    className="absolute top-2 right-2 select-none bg-gradient-to-r from-orange-500 to-amber-400 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full shadow-sm pointer-events-none"
+                  >
+                    Coming soon!
+                  </span>
+                  <div className="w-16 h-16 mx-auto mb-6 bg-yellow-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
+                    <Brain className="w-8 h-8 text-yellow-600" />
+                  </div>
+                  <h3 className="text-xl font-bold text-gray-900 mb-4">
+                    Interactive Learning
+                  </h3>
+                  <p className="text-gray-600 leading-relaxed">
+                    Turn your study materials into interactive quizzes and puzzles
+                    to reduce overwhelm and make learning fun and engaging.
+                  </p>
+                </CardContent>
+              </div>
             </Card>
           </div>
         </div>
