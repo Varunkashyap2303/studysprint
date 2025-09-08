@@ -8,7 +8,7 @@ import {
 } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
-import { ArrowLeft, Users, Plus, Phone, Mail, X, Download } from "lucide-react";
+import { ArrowLeft, Users, Plus, Phone, Mail, X, Download, CheckCircle, Shield } from "lucide-react";
 import { useState } from "react";
 import { jsPDF } from "jspdf";
 
@@ -234,6 +234,27 @@ export function NetworkTool({ status, onComplete, onBack }) {
             Task Completed!
           </button>
         </div>
+        {/* Trust Section */}
+          <section className="py-16 px-6 max-w-4xl mx-auto text-center">
+            <div className="bg-white rounded-3xl shadow-lg p-12 border border-gray-100">
+              <div className="w-20 h-20 mx-auto mb-8 bg-green-100 rounded-full flex items-center justify-center">
+                <Shield className="w-10 h-10 text-green-600" />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 mb-4">
+                Your Privacy is Safe
+              </h3>
+              <p className="text-lg text-gray-600 mb-8 leading-relaxed">
+                No data shared with schools or parents without your consent. This is
+                your safe space to learn and grow at your own pace.
+              </p>
+              <div className="inline-flex items-center gap-3 bg-green-50 px-6 py-3 rounded-full">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                <span className="font-semibold text-green-800">
+                  Student-Friendly & Private
+                </span>
+              </div>
+            </div>
+          </section>
       </div>
     </div>
   );
