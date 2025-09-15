@@ -16,6 +16,12 @@ export default function Header() {
           Home
         </Link>
         <Link
+          href="/TaskBreakdown"
+          className="text-gray-600 hover:text-orange-500/80 transition-colors"
+        >
+          Task Breakdown
+        </Link>
+        <Link
           href="/BTSPackage"
           className="text-gray-600 hover:text-orange-500/80 transition-colors"
         >

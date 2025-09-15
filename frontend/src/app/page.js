@@ -6,6 +6,8 @@ import { useAuth } from "@/components/features/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import "@mantine/core/styles.css";
+import "@mantine/dropzone/styles.css";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
