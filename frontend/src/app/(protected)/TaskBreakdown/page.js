@@ -51,6 +51,16 @@ const timerOptions = [
   { value: 15, label: "15 min", description: "Deep focus time" },
 ];
 
+const handleUploaded = async ({ key, file }) => {
+  // TODO: Send file info to backend to create task
+  // await fetch("/api/tasks", {
+  //   method: "POST",
+  //   headers: { "Content-Type": "application/json" },
+  //   body: JSON.stringify({ key, fileName: file.name }),
+  // });
+  console.log("File uploaded with key:", key);
+};
+
 export default function TaskBreakdownPage({ onNavigateToStudy }) {
   const [taskType, setTaskType] = useState("essay");
   const [steps, setSteps] = useState(defaultSteps);
@@ -140,7 +150,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       <div className="relative py-16 px-4">
         <div className="relative max-w-5xl mx-auto z-10">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-8">
-            <DropzoneSection onDrop={() => {}} />
+            <DropzoneSection onUploaded={handleUploaded} />
           </div>
           {/* Task Breakdown Section */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-8">
