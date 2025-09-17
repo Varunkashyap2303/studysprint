@@ -26,7 +26,9 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 } */
-
+:root {
+  --lock: 120px;
+}
 :root {
   --font-size: 16px;
   --font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
@@ -290,6 +292,23 @@ body {
 
 html {
   font-size: var(--font-size);
+}
+/* set base scroll behavior to smooth for anchor links */
+html {
+  scroll-behavior: smooth;
+}
+.anchor-offset {
+  scroll-margin-top: var(--lock);
+}
+
+html {
+  scroll-snap-type: y proximity;
+}
+.snap-section {
+  scroll-snap-align: start;
+}
+.snap-section.anchor-lock {
+  scroll-margin-top: var(--lock);
 }
 
 /* ADHD-Friendly Subtle Animations */

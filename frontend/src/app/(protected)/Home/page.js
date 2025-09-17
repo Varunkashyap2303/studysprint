@@ -13,12 +13,18 @@ import {
   Brain,
 } from "lucide-react";
 import Link from "next/link";
+import ScrollToNextFab from "@/components/ui/scroll-behaviour/scroll-to-Fab";
 
 export default function Home() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 via-orange-25 to-white">
       {/* Hero Section */}
-      <section className="py-16 px-6 max-w-6xl mx-auto">
+      <section
+        id="hero"
+        data-section
+        data-lock="120"
+        className="anchor-offset pt-8 pb-32 px-6 max-w-6xl mx-auto"
+      >
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           <div className="order-2 lg:order-1">
             <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6 leading-tight">
@@ -54,7 +60,9 @@ export default function Home() {
       {/* Support Section */}
       <section
         id="support"
-        className="py-20 px-6 bg-gradient-to-r from-amber-25 to-green-25"
+        data-section
+        data-lock="120"
+        className="anchor-offset pt-12 py-20 px-6 bg-gradient-to-r from-amber-25 to-green-25"
       >
         <div className="max-w-6xl mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
@@ -83,34 +91,28 @@ export default function Home() {
                 </CardContent>
               </Card>
             </Link>
-            {/* disable animation for now, enable after the function is implemented */}
-            <Card className="group hover:shadow-xl transition-all duration-300  border-none shadow-lg">
-              <div className="relative">  {/* anchor for the badge */}
+            <Link href="/TaskBreakdown">
+              <Card className="group hover:shadow-xl transition-all duration-300 hover:-translate-y-2 border-none shadow-lg">
                 <CardContent className="p-8 text-center relative">
-                  {/* Badge */}
-                  <span
-                    aria-label="Coming soon"
-                    className="absolute top-2 right-2 select-none bg-gradient-to-r from-orange-500 to-amber-400 text-white text-[11px] font-semibold tracking-wide px-3 py-1 rounded-full shadow-sm pointer-events-none"
-                  >
-                    Coming soon!
-                  </span>
                   <div className="w-16 h-16 mx-auto mb-6 bg-green-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
                     <Timer className="w-8 h-8 text-green-600" />
                   </div>
                   <h3 className="text-xl font-bold text-gray-900 mb-4">
-                    Study Sprint
+                    Study Sprint Session
                   </h3>
                   <p className="text-gray-600 leading-relaxed">
                     Use short, focused sprints to tackle tasks effectively.
-                    Includes built-in breaks and rewards to keep you motivated and
-                    on track.
+                    Includes built-in breaks and rewards to keep you motivated
+                    and on track.
                   </p>
                 </CardContent>
-              </div>
-            </Card>
+              </Card>
+            </Link>
 
             <Card className="group hover:shadow-xl transition-all duration-300 border-none shadow-lg md:col-span-2 lg:col-span-1">
-              <div className="relative">  {/* anchor for the badge */}
+              <div className="relative">
+                {" "}
+                {/* anchor for the badge */}
                 <CardContent className="p-8 text-center relative">
                   {/* Badge */}
                   <span
@@ -126,8 +128,9 @@ export default function Home() {
                     Interactive Learning
                   </h3>
                   <p className="text-gray-600 leading-relaxed">
-                    Turn your study materials into interactive quizzes and puzzles
-                    to reduce overwhelm and make learning fun and engaging.
+                    Turn your study materials into interactive quizzes and
+                    puzzles to reduce overwhelm and make learning fun and
+                    engaging.
                   </p>
                 </CardContent>
               </div>
@@ -137,7 +140,12 @@ export default function Home() {
       </section>
 
       {/* Trust Section */}
-      <section className="py-16 px-6 max-w-4xl mx-auto text-center">
+      <section
+        id="trust"
+        data-section
+        data-lock="120"
+        className="anchor-offset py-16 px-6 max-w-4xl mx-auto text-center"
+      >
         <div className="bg-white rounded-3xl shadow-lg p-12 border border-gray-100">
           <div className="w-20 h-20 mx-auto mb-8 bg-green-100 rounded-full flex items-center justify-center">
             <Shield className="w-10 h-10 text-green-600" />
@@ -157,6 +165,10 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <ScrollToNextFab
+        sectionIds={["hero", "support", "trust"]}
+        hideOnLast={true}
+      />
     </div>
   );
 }
