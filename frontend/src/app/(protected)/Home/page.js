@@ -151,7 +151,7 @@ export default function Home() {
             <Shield className="w-10 h-10 text-green-600" />
           </div>
           <h3 className="text-2xl font-bold text-gray-900 mb-4">
-            Your Privacy is Safe
+            Your Privacy is Safe with us
           </h3>
           <p className="text-lg text-gray-600 mb-8 leading-relaxed">
             No data shared with schools or parents without your consent. This is
