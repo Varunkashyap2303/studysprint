@@ -1,7 +1,7 @@
+export const runtime = "nodejs";
+
 import { NextResponse } from "next/server";
 import { runOnce } from "@/lib/agents.js";
-
-export const runtime = "nodejs";
 
 export async function POST(req) {
   try {
@@ -12,7 +12,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Provide s3Key or rawText" }, { status: 400 });
     }
 
-    // Use rawText if present; otherwise lazy-load S3/PDF code
+    // Use rawText if present; otherwise LAZY-load the S3/PDF extractor
     let briefText = rawText ?? null;
     if (!briefText && s3Key) {
       const { getAssignmentTextFromS3 } = await import("@/lib/s3Text.js");
