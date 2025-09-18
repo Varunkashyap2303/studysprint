@@ -32,6 +32,14 @@ export default function Footer() {
                   Back-to-School Package
                 </a>
               </li>
+              <li>
+                <a
+                  href="/TaskBreakdown"
+                  className="hover:text-white transition-colors"
+                >
+                  Study Sprint Sessions
+                </a>
+              </li>
             </ul>
           </div>
           <div>
