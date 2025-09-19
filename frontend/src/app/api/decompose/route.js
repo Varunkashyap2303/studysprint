@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 import { runOnce } from "@/lib/agents.js";
+import { savePlanToS3 } from "@/lib/savePlan.js";
 
 export async function POST(req) {
   try {
@@ -29,6 +30,8 @@ export async function POST(req) {
       courseContext,
       hoursAvailablePerDay
     });
+
+    const planKey = await savePlanToS3({ plan, s3Key, userId: "anon" });
 
     return NextResponse.json(plan, { status: 200 });
   } catch (e) {
