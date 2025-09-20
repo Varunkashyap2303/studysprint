@@ -22,6 +22,12 @@ export default function Header() {
           Study Sprint Sessions
         </Link>
         <Link
+          href="/StudySprint"
+          className="text-gray-600 hover:text-orange-500/80 transition-colors"
+        >
+          temp
+        </Link>
+        <Link
           href="/BTSPackage"
           className="text-gray-600 hover:text-orange-500/80 transition-colors"
         >
