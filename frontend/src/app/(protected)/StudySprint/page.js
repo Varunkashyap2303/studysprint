@@ -18,8 +18,29 @@ import {
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
+import dynamic from "next/dynamic";
+
+const PDFPane = dynamic(
+  () => import("@/components/features/pdf-reader/PDFPanelClient"),
+  { ssr: false }
+);
 
 /** ---------------- Helpers ---------------- */
+const S3_BUCKET =
+  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_S3_PUBLIC_BASE) ||
+  "";
+async function resolvePdfUrlFromKey(key) {
+  try {
+    const r = await fetch(`/api/files/url?s3Key=${encodeURIComponent(key)}`);
+    if (r.ok) {
+      const { url } = await r.json();
+      if (url) return url;
+    }
+  } catch {}
+  if (S3_PUBLIC_BASE) return `${S3_PUBLIC_BASE.replace(/\/$/, "")}/${key}`;
+  return null;
+}
+
 const classNames = (...c) => c.filter(Boolean).join(" ");
 const clamp2 = {
   display: "-webkit-box",
@@ -85,24 +106,6 @@ const defaultSteps = [
     description: "Gather information and sources for your topic",
     isCompleted: false,
   },
-  {
-    id: "2",
-    title: "Outline",
-    description: "Create a structured plan with main points",
-    isCompleted: false,
-  },
-  {
-    id: "3",
-    title: "Draft",
-    description: "Write your first version without worrying about perfection",
-    isCompleted: false,
-  },
-  {
-    id: "4",
-    title: "Review & Edit",
-    description: "Polish your work and check for improvements",
-    isCompleted: false,
-  },
 ];
 
 const timerOptions = [
@@ -164,6 +167,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   const intervalRef = useRef(null);
 
   const [streakCount] = useState(3);
+  const [pdfUrl, setPdfUrl] = useState(null);
 
   // keep duration synced with picker when idle
   useEffect(() => {
@@ -226,6 +230,10 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       setPlanMeta(plan);
       const normalized = normalizePlanToSteps(plan);
       setSteps(normalized.length ? normalized : defaultSteps);
+      try {
+        const url = await resolvePdfUrlFromKey(key);
+        if (url) setPdfUrl(url);
+      } catch {}
       setCurrentStep(2); // move to Choose Time
     } catch (e) {
       setError(e?.message || "Failed to create task breakdown from the file.");
@@ -293,6 +301,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     if (typeof onNavigateToStudy === "function")
       onNavigateToStudy(steps, minutes);
   };
+
   const handleStartSprint = () => {
     setMode("run");
     // auto select the first incomplete card
@@ -301,18 +310,21 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     // scroll to top in run view
     setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
   };
+
   const pauseSprint = () => {
     if (isActive && !isPaused) {
       setIsPaused(true);
       clearInterval(intervalRef.current);
     }
   };
+
   const resumeSprint = () => {
     if (isActive && isPaused) {
       targetRef.current = Date.now() + remainingSec * 1000;
       setIsPaused(false);
     }
   };
+
   const resetSprint = () => {
     setIsPaused(false);
     setFinished(false);
@@ -326,6 +338,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     setFinished(false);
     setRemainingSec(selectedTimer * 60);
   };
+
   const completeAndNext = () => {
     setSteps((prev) =>
       prev.map((s, i) => (i === currentIndex ? { ...s, isCompleted: true } : s))
@@ -508,13 +521,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
           {/* Center: Document/Focus area placeholder */}
           <main className="col-span-12 md:col-span-7">
-            <div className="h-[560px] md:h-[640px] rounded-2xl border border-gray-200 bg-gray-100/70 flex items-center justify-center text-gray-500">
-              <div className="text-center">
-                <div className="text-5xl mb-2">📄</div>
-                <div className="font-medium">No document uploaded</div>
-                <div className="text-sm text-gray-500">Focus on your tasks</div>
-              </div>
-            </div>
+            <PDFPane url={pdfUrl} />
           </main>
 
           {/* Right: Vertical draining timer */}
