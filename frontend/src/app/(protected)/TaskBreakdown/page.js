@@ -45,6 +45,7 @@ function formatClock(sec) {
   const r = s % 60;
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
+
 function categoryStyle(cat) {
   switch (cat) {
     case "research":
@@ -85,26 +86,8 @@ function playChime() {
 const defaultSteps = [
   {
     id: "1",
-    title: "Research",
-    description: "Gather information and sources for your topic",
-    isCompleted: false,
-  },
-  {
-    id: "2",
-    title: "Outline",
-    description: "Create a structured plan with main points",
-    isCompleted: false,
-  },
-  {
-    id: "3",
-    title: "Draft",
-    description: "Write your first version without worrying about perfection",
-    isCompleted: false,
-  },
-  {
-    id: "4",
-    title: "Review & Edit",
-    description: "Polish your work and check for improvements",
+    title: "Task Title",
+    description: "Edit your step here",
     isCompleted: false,
   },
 ];
