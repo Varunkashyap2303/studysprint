@@ -21,6 +21,12 @@ import {
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
+import { Document, Page, pdfjs } from "react-pdf";
+import "react-pdf/dist/Page/AnnotationLayer.css";
+import "react-pdf/dist/Page/TextLayer.css";
+
+// PDF.js worker（使用 CDN 版本；若你有自帶 worker 檔可改成本地路徑）
+pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
 
 // ----- helpers -----
 const classNames = (...c) => c.filter(Boolean).join(" ");
