@@ -24,6 +24,10 @@ export async function POST(req) {
       return NextResponse.json({ error: "Assignment text appears empty or too short" }, { status: 422 });
     }
 
+    // ⬇️ TEMP: log what the model will actually see (first 400 chars)
+    console.log("[decompose] brief.len=", briefText?.length, "peek=", (briefText || "").slice(0, 400));
+
+
     const plan = await runOnce({
       briefText,
       deadlineISO,

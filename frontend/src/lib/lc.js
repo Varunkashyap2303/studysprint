@@ -1,30 +1,31 @@
+// src/lib/lc.js
 import { ChatOpenAI } from "@langchain/openai";
 import { PromptTemplate } from "@langchain/core/prompts";
 
-// Main model for planning; allow a bit more output to avoid truncation
 export const llm = new ChatOpenAI({
   model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-  temperature: 0.2,
-  maxTokens: 900,   // was 650; give the JSON room to finish
+  temperature: 0,
+  topP: 0.1,
+  maxTokens: 900,
   maxRetries: 0,
   timeout: 60_000,
 });
 
-// Force the model to emit a single JSON object
 export const llmJSON = llm.bind({
   response_format: { type: "json_object" },
 });
 
 const SYSTEM = `
-You are a trio (Planner, Estimator, Critic). Be concise.
-Return ONLY a JSON object (no prose, no code fences). Keep values short.
-- tasks: 6–8 total
-- rationale ≤ 20 words
-- acceptance_criteria ≤ 2 items per task
-- numbers realistic; dependencies minimal
-- suggested_timeline: null unless absolutely necessary
-- OUTPUT MUST BE SINGLE-LINE MINIFIED JSON
-- Ensure valid RFC 8259 JSON. No comments. No trailing commas.
+You are Planner/Estimator/Critic. Produce a short, feasible task plan.
+RULES:
+- Return ONLY valid RFC8259 JSON on one line. No prose, no code fences.
+- 6–8 tasks total; small and concrete.
+- rationale <= 20 words; acceptance_criteria <= 2 per task.
+- categories: research | writing | analysis | implementation | review | admin
+- Do not invent facts. Stay grounded in evidence or keep tasks generic (at most 2 generic tasks).
+- Each task MUST include an "evidence_ids" array referencing provided Evidence IDs (e.g., ["E-002"]).
+- If a task is generic (organizational), use "evidence_ids": ["E-GEN"] (max 2 such tasks).
+- Absolutely avoid unrelated domains (e.g., PDF stream/compression, Flatland).
 `.trim();
 
 export const SYSTEM_TEXT = SYSTEM;
@@ -33,26 +34,33 @@ export const plannerPrompt = new PromptTemplate({
   template: `
 {system}
 
-[Planner]
-Create a dependency-aware plan of 6–8 small tasks (30–120 min typical).
-Top-level fields:
-- assignment_title (string)
-- high_level_objectives (string[])
-- assumed_constraints (string[])
-- tasks (array of objects with: id "T-###", title, rationale ≤20 words, acceptance_criteria ≤2 items, estimated_minutes 0, confidence 0.7, dependencies[], category one of research|writing|analysis|implementation|review|admin, artifacts[])
-- critical_path (string[])
-- suggested_timeline (null)
-- notes_for_student (string[])
+[Evidence]
+List of snippets from the user's brief. Use them to ground tasks.
+{evidence}
 
-[Brief] (may be condensed)
+[Brief]
 {brief}
 
 [Constraints]
 {constraints}
 
-Return JSON ONLY. ONE LINE. NO MARKDOWN.
+[Planner]
+Create JSON with fields:
+- assignment_title (string)
+- high_level_objectives (string[])
+- assumed_constraints (string[])
+- tasks: array of {{
+    id "T-###", title, rationale, acceptance_criteria[], estimated_minutes 0,
+    confidence 0.7, dependencies[], category, artifacts[], risk_notes (nullable string),
+    evidence_ids (array of Evidence IDs)
+  }}
+- critical_path (string[])
+- suggested_timeline: null
+- notes_for_student (string[])
+
+JSON ONLY. ONE LINE. NO MARKDOWN.
 `.trim(),
-  inputVariables: ["system", "brief", "constraints"],
+  inputVariables: ["system", "brief", "constraints", "evidence"],
 });
 
 export const estimatorPrompt = new PromptTemplate({
@@ -61,10 +69,10 @@ export const estimatorPrompt = new PromptTemplate({
 
 [Estimator]
 Given the plan JSON, fill:
-- estimated_minutes: 15–240 typical
+- estimated_minutes: realistic (15–240 typical)
 - confidence: 0.5–0.9
-- minimal dependency fixes
-Return full JSON (same shape). ONE LINE. NO MARKDOWN. Valid RFC 8259 JSON.
+- adjust minimal dependencies
+Do NOT remove evidence_ids. JSON ONLY, ONE LINE.
 
 [Plan]
 {plan}
@@ -77,15 +85,23 @@ export const criticPrompt = new PromptTemplate({
 {system}
 
 [Critic]
-Fix overlaps, gaps, unrealistic estimates; ensure feasibility vs constraints.
-Keep tasks 6–8; criteria ≤2; rationale ≤20 words.
-Set suggested_timeline to null unless a deadline requires dates.
-Return full JSON ONLY. ONE LINE. NO MARKDOWN. Valid RFC 8259 JSON.
+Fix overlaps/gaps; ensure 6–8 tasks; keep rationale/criteria short.
+STRICT:
+- Each task MUST have at least one evidence_id present in [Evidence] or "E-GEN".
+- Max 2 tasks may use "E-GEN".
+- Remove any off-topic tasks (e.g., PDF stream/compression, Flatland).
+- Keep JSON valid, ONE LINE.
+
+[Evidence]
+{evidence}
+
+[Feedback]
+{feedback}
 
 [Plan]
 {plan}
 `.trim(),
-  inputVariables: ["system", "plan"],
+  inputVariables: ["system", "plan", "evidence", "feedback"],
 });
 
 export function constraintsText(deadlineISO, courseContext, hoursPerDay) {
@@ -94,8 +110,6 @@ export function constraintsText(deadlineISO, courseContext, hoursPerDay) {
       deadlineISO ? `Deadline (ISO): ${deadlineISO}` : null,
       courseContext ? `Course Context: ${courseContext}` : null,
       hoursPerDay ? `Hours/day available: ${hoursPerDay}` : null,
-    ]
-      .filter(Boolean)
-      .join("\n") || "No explicit constraints."
+    ].filter(Boolean).join("\n") || "No explicit constraints."
   );
 }

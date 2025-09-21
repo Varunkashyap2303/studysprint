@@ -8,242 +8,54 @@ import {
 } from "./lc.js";
 import { PlanSchema } from "./types.js";
 import { prepareBriefForLLM } from "./brief.js";
+import { buildEvidence } from "./evidence.js";
 
-/** Convert LC message to string */
+// --- utils ---
 function toText(msg) {
-  if (!msg) return "";
-  const c = msg.content;
+  const c = msg?.content;
   if (typeof c === "string") return c;
-  if (Array.isArray(c)) return c.map((p) => (typeof p === "string" ? p : p?.text ?? "")).join("");
+  if (Array.isArray(c)) return c.map(p => (typeof p === "string" ? p : p?.text ?? "")).join("");
   return "";
 }
-
-/** Strip code fences and common wrappers */
 function stripFences(s) {
   if (!s) return "";
   let t = s.trim();
-  if (t.startsWith("```")) {
-    t = t.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
-  }
-  t = t.replace(/^\uFEFF/, "").trim();
-  return t;
+  if (t.startsWith("```")) t = t.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
+  return t.replace(/^\uFEFF/, "").trim();
 }
-
-function tryParse(jsonish) {
-  try {
-    return JSON.parse(jsonish);
-  } catch {
-    return null;
-  }
-}
-
-/** Find a top-level balanced JSON object substring */
+function tryParse(x) { try { return JSON.parse(x); } catch { return null; } }
 function sliceBalancedJson(s) {
   const str = String(s);
-  let start = -1;
-  let depth = 0;
-  let inStr = false;
-  let esc = false;
-
+  let start = -1, depth = 0, inStr = false, esc = false;
   for (let i = 0; i < str.length; i++) {
     const ch = str[i];
-
     if (inStr) {
-      if (esc) {
-        esc = false;
-      } else if (ch === "\\") {
-        esc = true;
-      } else if (ch === '"') {
-        inStr = false;
-      }
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
       continue;
     }
-
-    if (ch === '"') {
-      inStr = true;
-      continue;
-    }
-
-    if (ch === "{") {
-      if (depth === 0) start = i;
-      depth++;
-    } else if (ch === "}") {
-      depth--;
-      if (depth === 0 && start !== -1) {
-        return str.slice(start, i + 1);
-      }
-    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === "{") { if (depth === 0) start = i; depth++; }
+    else if (ch === "}") { depth--; if (depth === 0 && start !== -1) return str.slice(start, i + 1); }
   }
   return null;
 }
-
-/** Attempt to parse; if invalid, repair using jsonrepair, then parse again */
 async function parseOrRepair(raw) {
   if (!raw) return null;
-
-  // 1) direct
-  let parsed = tryParse(raw);
-  if (parsed) return parsed;
-
-  // 2) strip code fences
-  const noFences = stripFences(raw);
-  parsed = tryParse(noFences);
-  if (parsed) return parsed;
-
-  // 3) largest balanced {...}
-  const candidate = sliceBalancedJson(noFences);
-  if (candidate) {
-    // Remove trailing commas
-    const cleaned = candidate.replace(/,\s*([}\]])/g, "$1");
-    parsed = tryParse(cleaned);
-    if (parsed) return parsed;
+  let p = tryParse(raw); if (p) return p;
+  const nf = stripFences(raw);
+  p = tryParse(nf); if (p) return p;
+  const cand = sliceBalancedJson(nf);
+  if (cand) {
+    p = tryParse(cand.replace(/,\s*([}\]])/g, "$1"));
+    if (p) return p;
   }
-
-  // 4) jsonrepair fallback (lazy import so dev stays fast)
   try {
     const { jsonrepair } = await import("jsonrepair");
-    const repaired = jsonrepair(noFences);
-    parsed = tryParse(repaired);
-    if (parsed) return parsed;
-  } catch {
-    // ignore if not installed or can't repair
-  }
-
-  return null;
+    return tryParse(jsonrepair(nf));
+  } catch { return null; }
 }
-
-/** --- Category normalization to satisfy enum --- */
-const ALLOWED_CATS = new Set([
-  "research",
-  "writing",
-  "analysis",
-  "implementation",
-  "review",
-  "admin",
-]);
-
-const CAT_ALIASES = {
-  // common synonyms -> allowed enum
-  design: "analysis",
-  ideation: "analysis",
-  planning: "analysis",
-  outline: "analysis",
-  prototype: "implementation",
-  implement: "implementation",
-  build: "implementation",
-  coding: "implementation",
-  develop: "implementation",
-  refactor: "implementation",
-  optimize: "analysis",
-  optimization: "analysis",
-  testing: "review",
-  test: "review",
-  qa: "review",
-  verification: "review",
-  validation: "review",
-  proofreading: "review",
-  editing: "review",
-  edit: "review",
-  documentation: "writing",
-  docs: "writing",
-  draft: "writing",
-  summarize: "writing",
-  sourcing: "research",
-  literature: "research",
-  reading: "research",
-  annotate: "research",
-  // admin-ish
-  setup: "admin",
-  submission: "admin",
-  formatting: "admin",
-  housekeeping: "admin",
-};
-
-function normalizeCategory(value) {
-  if (value == null) return null;
-  const raw = String(value).toLowerCase().trim();
-  if (ALLOWED_CATS.has(raw)) return raw;
-  if (CAT_ALIASES[raw]) return CAT_ALIASES[raw];
-  // try loose mapping for words like "design spec", "unit testing"
-  for (const [k, v] of Object.entries(CAT_ALIASES)) {
-    if (raw.includes(k)) return v;
-  }
-  return null; // fallback to null, schema allows nullable
-}
-
-/** Keep plan compact between stages + sanitize category */
-function clampPlanShape(plan) {
-  if (!plan || typeof plan !== "object") return plan;
-
-  const MAX_TASKS = 8;     // keep compact
-  const MAX_CRIT = 2;
-  const SHORT = (v, n = 140) => (typeof v === "string" ? v.slice(0, n) : v);
-
-  plan.assignment_title = SHORT(plan.assignment_title, 140);
-
-  if (Array.isArray(plan.high_level_objectives)) {
-    plan.high_level_objectives = plan.high_level_objectives.map((s) => SHORT(s, 140)).slice(0, 6);
-  } else {
-    plan.high_level_objectives = [];
-  }
-
-  if (Array.isArray(plan.assumed_constraints)) {
-    plan.assumed_constraints = plan.assumed_constraints.map((s) => SHORT(s, 140)).slice(0, 8);
-  } else {
-    plan.assumed_constraints = [];
-  }
-
-  if (Array.isArray(plan.tasks)) {
-    plan.tasks = plan.tasks.slice(0, MAX_TASKS).map((t, i) => {
-      const id = t?.id || `T-${String(i + 1).padStart(3, "0")}`;
-      const title = SHORT(t?.title ?? `Task ${i + 1}`, 100);
-      const rationale = SHORT(t?.rationale ?? "", 100);
-      const estimated_minutes = Number.isFinite(t?.estimated_minutes) ? t.estimated_minutes : 0;
-      const confidence = typeof t?.confidence === "number" ? t.confidence : 0.7;
-      const dependencies = Array.isArray(t?.dependencies) ? t.dependencies.slice(0, 6) : [];
-      const artifacts = Array.isArray(t?.artifacts) ? t.artifacts.slice(0, 6) : [];
-
-      let acceptance_criteria = Array.isArray(t?.acceptance_criteria) ? t.acceptance_criteria : [];
-      acceptance_criteria = acceptance_criteria.map((s) => SHORT(s, 100)).slice(0, MAX_CRIT);
-
-      // sanitize category + always include risk_notes to satisfy schema
-      const category = normalizeCategory(t?.category);
-      const risk_notes = typeof t?.risk_notes === "string" ? SHORT(t.risk_notes, 140) : null;
-
-      return {
-        id,
-        title,
-        rationale,
-        acceptance_criteria,
-        estimated_minutes,
-        confidence,
-        dependencies,
-        category,
-        artifacts,
-        risk_notes,
-      };
-    });
-  } else {
-    plan.tasks = [];
-  }
-
-  if (Array.isArray(plan.critical_path)) {
-    plan.critical_path = plan.critical_path.slice(0, plan.tasks.length);
-  } else {
-    plan.critical_path = plan.tasks.map((t) => t.id);
-  }
-
-  plan.suggested_timeline = null;
-
-  if (!Array.isArray(plan.notes_for_student)) {
-    plan.notes_for_student = [];
-  } else {
-    plan.notes_for_student = plan.notes_for_student.map((s) => SHORT(s, 140)).slice(0, 6);
-  }
-
-  return plan;
-}
-
 async function callJsonChain(prompt, vars) {
   const msg = await prompt.pipe(llmJSON).invoke(vars);
   const raw = toText(msg);
@@ -255,38 +67,74 @@ async function callJsonChain(prompt, vars) {
   return json;
 }
 
-// --- main orchestrator ---
+// --- evidence coverage checks ---
+function coverageScore(plan, evidenceIds) {
+  if (!plan?.tasks?.length) return 1;
+  const eSet = new Set(evidenceIds);
+  let hits = 0, genCount = 0;
+  for (const t of plan.tasks) {
+    const ids = Array.isArray(t?.evidence_ids) ? t.evidence_ids : [];
+    if (ids.includes("E-GEN")) genCount++;
+    if (ids.some(id => eSet.has(id) || id === "E-GEN")) hits++;
+  }
+  const ratio = hits / plan.tasks.length;
+  return { ratio, genCount };
+}
+function stripEvidence(plan) {
+  if (!plan?.tasks) return plan;
+  return {
+    ...plan,
+    tasks: plan.tasks.map(t => {
+      const { evidence_ids, ...rest } = t || {};
+      return rest;
+    }),
+  };
+}
+
+// --- main ---
 export async function runOnce({ briefText, deadlineISO, courseContext, hoursAvailablePerDay }) {
   const constraints = constraintsText(deadlineISO, courseContext, hoursAvailablePerDay);
-
-  // 1) Prepare brief to stay under limits
   const briefForModel = await prepareBriefForLLM(briefText || "");
 
-  // 2) Planner → JSON
-  const plan1 = clampPlanShape(
-    await callJsonChain(plannerPrompt, {
-      system: SYSTEM_TEXT,
-      brief: briefForModel,
-      constraints,
-    })
-  );
+  // 1) Build evidence list (IDs + quotes)
+  const ev = buildEvidence(briefForModel, { max: 24 });
 
-  // 3) Estimator → JSON
-  const plan2 = clampPlanShape(
-    await callJsonChain(estimatorPrompt, {
-      system: SYSTEM_TEXT,
-      plan: JSON.stringify(plan1),
-    })
-  );
+  console.log("[agents] evidence.n=", ev.length, "first=", ev[0]?.text?.slice(0,120));
 
-  // 4) Critic → JSON
-  const plan3 = clampPlanShape(
-    await callJsonChain(criticPrompt, {
-      system: SYSTEM_TEXT,
-      plan: JSON.stringify(plan2),
-    })
-  );
+  const evidenceBlock = ev.map(e => `${e.id}: ${e.text}`).join("\n");
+  const evidenceIds = ev.map(e => e.id);
 
-  // 5) Validate & return
-  return PlanSchema.parse(plan3);
+  // 2) Planner
+  const plan1 = await callJsonChain(plannerPrompt, {
+    system: SYSTEM_TEXT, brief: briefForModel, constraints, evidence: evidenceBlock,
+  });
+
+  // 3) Estimator
+  const plan2 = await callJsonChain(estimatorPrompt, {
+    system: SYSTEM_TEXT, plan: JSON.stringify(plan1),
+  });
+
+  // 4) Critic (with strict evidence rules)
+  let plan3 = await callJsonChain(criticPrompt, {
+    system: SYSTEM_TEXT, plan: JSON.stringify(plan2), evidence: evidenceBlock, feedback: "",
+  });
+
+  // 5) If poor coverage or too many E-GEN, re-critic once
+  const { ratio, genCount } = coverageScore(plan3, evidenceIds);
+  if (ratio < 0.9 || genCount > 2) {
+    const feedback = `Evidence coverage too low (coverage=${Math.round(ratio*100)}%, E-GEN=${genCount}). 
+Each task must cite at least one valid Evidence ID from the list (E-###). 
+At most 2 tasks may use E-GEN for generic study workflow. 
+Remove any off-topic items (e.g., PDF stream/compression, Flatland). 
+Fix and return full JSON on one line.`;
+    plan3 = await callJsonChain(criticPrompt, {
+      system: SYSTEM_TEXT, plan: JSON.stringify(plan3), evidence: evidenceBlock, feedback,
+    });
+  }
+
+  // 6) Strip evidence_ids before Zod validation to keep your schema unchanged
+  const finalPlan = stripEvidence(plan3);
+
+  // 7) Validate with your existing schema
+  return PlanSchema.parse(finalPlan);
 }
