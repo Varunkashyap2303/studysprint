@@ -496,7 +496,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                             </>
                           )}
                         <div className="mt-3 flex items-center gap-2">
-                          <button
+                          {/* <button
                             onClick={() =>
                               setSteps((prev) =>
                                 prev.map((s) =>
@@ -509,7 +509,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
                           >
                             Mark Done
-                          </button>
+                          </button> */}
                         </div>
                       </div>
                     )}
@@ -888,11 +888,10 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                           className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:text-orange-600 hover:border-orange-200"
                         >
                           <span className="inline-flex items-center gap-1">
-                            <Edit3 className="h-3.5 w-3.5" /> Edit (blur to
-                            save)
+                            <Edit3 className="h-3.5 w-3.5" /> Edit
                           </span>
                         </button>
-                        {index > 0 && (
+                        {/* {index > 0 && (
                           <button
                             onClick={() => handleMergeSteps(step.id)}
                             className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:text-blue-600 hover:border-blue-200"
@@ -901,7 +900,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                               <LinkIcon className="h-3.5 w-3.5" /> Merge
                             </span>
                           </button>
-                        )}
+                        )} */}
                         <button
                           onClick={() => handleDeleteStep(step.id)}
                           className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200"
