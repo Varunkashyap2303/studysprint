@@ -3,11 +3,11 @@ import { useRive, Layout, Fit, Alignment } from "@rive-app/react-canvas";
 export default function Seedling() {
   const { RiveComponent } = useRive({
     src: "/mascot/studysprint-tree.riv",
-    artboard: "MacBook Air - 1", // 你的 Artboard 名稱
-    stateMachines: "State Machine 1", // 你的 State Machine 名稱
+    artboard: "MacBook Air - 1",
+    stateMachines: "State Machine 1",
     autoplay: true,
     layout: new Layout({
-      fit: Fit.Contain, // 依容器縮放
+      fit: Fit.Contain,
       alignment: Alignment.Center,
     }),
   });
@@ -16,8 +16,8 @@ export default function Seedling() {
     <div
       style={{
         width: 220,
-        height: 160, // 想要顯示的尺寸
-        background: "transparent", // 容器透明（保險）
+        height: 160,
+        background: "transparent",
       }}
     >
       <RiveComponent style={{ width: "100%", height: "100%" }} />
