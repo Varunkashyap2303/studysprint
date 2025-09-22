@@ -91,7 +91,7 @@ export default function Home() {
                 </CardContent>
               </Card>
             </Link>
-            <Link href="/TaskBreakdown">
+            <Link href="/StudySprint">
               <Card className="group hover:shadow-xl transition-all duration-300 hover:-translate-y-2 border-none shadow-lg">
                 <CardContent className="p-8 text-center relative">
                   <div className="w-16 h-16 mx-auto mb-6 bg-green-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
