@@ -19,6 +19,8 @@ import {
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
 import PDFPaneIframe from "@/components/features/pdf-reader/PDFPanelClient";
+import NudgeAgent from "@/lib/nudgeAgent";
+import AiBuddyModeModal from "@/components/features/ai-buddy/aiModel";
 // import dynamic from "next/dynamic";
 
 // const PDFPane = dynamic(
@@ -103,8 +105,8 @@ function playChime() {
 const defaultSteps = [
   {
     id: "1",
-    title: "Research",
-    description: "Gather information and sources for your topic",
+    title: "Add your own task",
+    description: "Add details here",
     isCompleted: false,
   },
 ];
@@ -169,6 +171,17 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
   const [streakCount] = useState(3);
   const [pdfUrl, setPdfUrl] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [aiMode, setAiMode] = useState("ENCOURAGING");
+
+  const handleConfirm = (chosenMode) => {
+    setAiMode(chosenMode);
+    setOpen(false);
+    setMode("run");
+    setExpandedId(steps[firstIncompleteIndex]?.id || null);
+    startSprint(firstIncompleteIndex, selectedTimer);
+    setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
+  };
 
   // keep duration synced with picker when idle
   useEffect(() => {
@@ -236,7 +249,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           /\/$/,
           ""
         );
-        const url = `${base}/${key}`; // key 是 Dropzone 回傳的 S3 key
+        const url = `${base}/${key}`;
         setPdfUrl(url);
       } catch {}
       setCurrentStep(2); // move to Choose Time
@@ -271,23 +284,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
         isCompleted: false,
       },
     ]);
-  const handleMergeSteps = (stepId) => {
-    const idx = steps.findIndex((s) => s.id === stepId);
-    if (idx > 0) {
-      const a = steps[idx - 1];
-      const b = steps[idx];
-      const merged = {
-        ...a,
-        title: `${a.title} + ${b.title}`,
-        description: `${a.description} and ${b.description}`,
-      };
-      setSteps((prev) => [
-        ...prev.slice(0, idx - 1),
-        merged,
-        ...prev.slice(idx + 1),
-      ]);
-    }
-  };
 
   /** ------------ Sprint controls ------------- */
   const startSprint = (
@@ -308,12 +304,8 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   };
 
   const handleStartSprint = () => {
-    setMode("run");
-    // auto select the first incomplete card
-    setExpandedId(steps[firstIncompleteIndex]?.id || null);
-    startSprint(firstIncompleteIndex, selectedTimer);
-    // scroll to top in run view
-    setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
+
+    setOpen(true);
   };
 
   const pauseSprint = () => {
@@ -330,38 +322,12 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     }
   };
 
-  const resetSprint = () => {
-    setIsPaused(false);
-    setFinished(false);
-    setRemainingSec(durationMin * 60);
-    if (isActive) targetRef.current = Date.now() + durationMin * 60 * 1000;
-  };
   const stopSprint = () => {
     clearInterval(intervalRef.current);
     setIsActive(false);
     setIsPaused(false);
     setFinished(false);
     setRemainingSec(selectedTimer * 60);
-  };
-
-  const completeAndNext = () => {
-    setSteps((prev) => {
-      const updated = prev.map((s, i) =>
-        i === currentIndex ? { ...s, isCompleted: true } : s
-      );
-
-      const next = updated.findIndex(
-        (s, i) => i > currentIndex && !s.isCompleted
-      );
-
-      if (next !== -1) {
-        setExpandedId(updated[next].id);
-        startSprint(next, durationMin);
-      } else {
-        stopSprint();
-      }
-      return updated;
-    });
   };
 
   const progressPct = useMemo(() => {
@@ -447,9 +413,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             >
               ← Back to Setup
             </button>
-            {/* <div className="text-2xl font-semibold tabular-nums">
-              {formatClock(remainingSec)}
-            </div> */}
             <div className="w-20" />
           </div>
         </div>
@@ -544,7 +507,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
           {/* Right: Vertical draining timer */}
           <aside className="col-span-12 md:col-span-2">
-            <div className="text-sm text-gray-500 mb-2 text-right">
+            <div className="w-full text-sm text-gray-500 mb-2 text-center">
               Time Remaining
             </div>
             <div className="text-2xl font-semibold tabular-nums mb-4 text-right">
@@ -560,6 +523,12 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                 style={{ height: `${remainPct}%` }}
                 className="bg-blue-500 transition-all duration-200"
               ></div>
+              <NudgeAgent
+                initialMode={aiMode}
+                initialBodyDoubling={true}
+                showControls={false}
+                position="right"
+              />
             </div>
             <div className="mt-6 flex flex-col items-center gap-3">
               {isActive ? (
@@ -579,12 +548,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                       Resume
                     </button>
                   )}
-                  <button
-                    onClick={completeAndNext}
-                    className="px-3 py-2 rounded-lg border border-emerald-200 text-emerald-700 w-full"
-                  >
-                    Complete & Next
-                  </button>
                   <button
                     onClick={stopSprint}
                     className="px-3 py-2 rounded-lg border border-red-200 text-red-700 w-full"
@@ -682,24 +645,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               <button
                 type="button"
                 onClick={() => setCurrentStep(2)}
-                disabled={!planMeta && steps === defaultSteps}
-                className={classNames(
-                  "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white",
-                  planMeta || steps !== defaultSteps
-                    ? ""
-                    : "opacity-50 cursor-not-allowed"
-                )}
-                style={{
-                  backgroundColor:
-                    planMeta || steps !== defaultSteps
-                      ? "var(--orange-500)"
-                      : undefined,
-                }}
-                title={
-                  planMeta || steps !== defaultSteps
-                    ? "Next"
-                    : "Upload a file first"
-                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white hover:shadow"
+                style={{ backgroundColor: "var(--orange-500)" }}
+                title="Next"
               >
                 Next <ArrowRight className="h-4 w-4" />
               </button>
@@ -1043,6 +991,13 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                 <Play className="h-5 w-5" />
                 <span>Start {selectedTimer} Minute Sprint</span>
               </button>
+              <AiBuddyModeModal
+                open={open}
+                onClose={() => setOpen(false)}
+                value={aiMode}
+                setValue={setAiMode}
+                onConfirm={handleConfirm}
+              />
             </div>
           </div>
         )}

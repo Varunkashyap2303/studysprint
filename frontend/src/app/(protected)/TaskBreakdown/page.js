@@ -20,13 +20,8 @@ import {
   Square,
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
-import Seedling from "@/components/mascot/SprintMascot";
-import { Document, Page, pdfjs } from "react-pdf";
-import "react-pdf/dist/Page/AnnotationLayer.css";
-import "react-pdf/dist/Page/TextLayer.css";
 
-// PDF.js worker（使用 CDN 版本；若你有自帶 worker 檔可改成本地路徑）
-pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
+import AiBuddy from "@/components/features/ai-buddy/AiBuddy"
 
 // ----- helpers -----
 const classNames = (...c) => c.filter(Boolean).join(" ");
@@ -767,9 +762,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       {/* Sticky Bottom Timer Bar */}
       {(isActive || finished) && (
         <div className="fixed bottom-0 left-0 right-0 z-40">
-          <div className="container flex justify-center"></div>
-          <div className="mx-auto max-w-5xl">
-            <Seedling />
+
+          <AiBuddy />
+          <div className=" mx-auto max-w-5xl">
             <div className="m-3 rounded-2xl border border-gray-200 bg-white shadow-xl">
               {/* progress */}
               <div className="h-1.5 bg-gray-100 rounded-t-2xl overflow-hidden">
