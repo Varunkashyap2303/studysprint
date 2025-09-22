@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createNudgeService } from "@/lib/nudgeService"; // ← 路徑依你的專案調整
+import { createNudgeService } from "@/lib/nudgeService";
 
 export default function NudgeTester() {
   const [nudge, setNudge] = useState(null);
