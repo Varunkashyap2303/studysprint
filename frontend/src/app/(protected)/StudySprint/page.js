@@ -18,28 +18,29 @@ import {
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
-import dynamic from "next/dynamic";
+import PDFPaneIframe from "@/components/features/pdf-reader/PDFPanelClient";
+// import dynamic from "next/dynamic";
 
-const PDFPane = dynamic(
-  () => import("@/components/features/pdf-reader/PDFPanelClient"),
-  { ssr: false }
-);
+// const PDFPane = dynamic(
+//   () => import("@/components/features/pdf-reader/PDFPanelClient"),
+//   { ssr: false }
+// );
 
 /** ---------------- Helpers ---------------- */
-const S3_BUCKET =
-  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_S3_PUBLIC_BASE) ||
-  "";
-async function resolvePdfUrlFromKey(key) {
-  try {
-    const r = await fetch(`/api/files/url?s3Key=${encodeURIComponent(key)}`);
-    if (r.ok) {
-      const { url } = await r.json();
-      if (url) return url;
-    }
-  } catch {}
-  if (S3_PUBLIC_BASE) return `${S3_PUBLIC_BASE.replace(/\/$/, "")}/${key}`;
-  return null;
-}
+// const S3_BUCKET =
+//   (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_S3_PUBLIC_BASE) ||
+//   "";
+// async function resolvePdfUrlFromKey(key) {
+//   try {
+//     const r = await fetch(`/api/files/url?s3Key=${encodeURIComponent(key)}`);
+//     if (r.ok) {
+//       const { url } = await r.json();
+//       if (url) return url;
+//     }
+//   } catch {}
+//   if (S3_PUBLIC_BASE) return `${S3_PUBLIC_BASE.replace(/\/$/, "")}/${key}`;
+//   return null;
+// }
 
 const classNames = (...c) => c.filter(Boolean).join(" ");
 const clamp2 = {
@@ -231,8 +232,12 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       const normalized = normalizePlanToSteps(plan);
       setSteps(normalized.length ? normalized : defaultSteps);
       try {
-        const url = await resolvePdfUrlFromKey(key);
-        if (url) setPdfUrl(url);
+        const base = (process.env.NEXT_PUBLIC_S3_PUBLIC_BASE || "").replace(
+          /\/$/,
+          ""
+        );
+        const url = `${base}/${key}`; // key 是 Dropzone 回傳的 S3 key
+        setPdfUrl(url);
       } catch {}
       setCurrentStep(2); // move to Choose Time
     } catch (e) {
@@ -340,16 +345,23 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   };
 
   const completeAndNext = () => {
-    setSteps((prev) =>
-      prev.map((s, i) => (i === currentIndex ? { ...s, isCompleted: true } : s))
-    );
-    const next = steps.findIndex((s, i) => i > currentIndex && !s.isCompleted);
-    if (next !== -1) {
-      setExpandedId(steps[next].id);
-      startSprint(next, durationMin);
-    } else {
-      stopSprint();
-    }
+    setSteps((prev) => {
+      const updated = prev.map((s, i) =>
+        i === currentIndex ? { ...s, isCompleted: true } : s
+      );
+
+      const next = updated.findIndex(
+        (s, i) => i > currentIndex && !s.isCompleted
+      );
+
+      if (next !== -1) {
+        setExpandedId(updated[next].id);
+        startSprint(next, durationMin);
+      } else {
+        stopSprint();
+      }
+      return updated;
+    });
   };
 
   const progressPct = useMemo(() => {
@@ -424,10 +436,10 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     return (
       <div className="min-h-screen bg-gray-50">
         {/* Top bar with timer & back */}
-        <div className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b">
+        <div className="sticky top-0 z-30  backdrop-blur ">
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
             <button
-              className="text-gray-600"
+              className="text-gray-600 pt-4"
               onClick={() => {
                 setMode("setup");
                 stopSprint();
@@ -435,9 +447,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             >
               ← Back to Setup
             </button>
-            <div className="text-2xl font-semibold tabular-nums">
+            {/* <div className="text-2xl font-semibold tabular-nums">
               {formatClock(remainingSec)}
-            </div>
+            </div> */}
             <div className="w-20" />
           </div>
         </div>
@@ -496,20 +508,26 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                             </>
                           )}
                         <div className="mt-3 flex items-center gap-2">
-                          {/* <button
-                            onClick={() =>
-                              setSteps((prev) =>
-                                prev.map((s) =>
-                                  s.id === t.id
-                                    ? { ...s, isCompleted: true }
-                                    : s
+                          {t.isCompleted ? (
+                            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+                              ✓ Done!
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() =>
+                                setSteps((prev) =>
+                                  prev.map((s) =>
+                                    s.id === t.id
+                                      ? { ...s, isCompleted: true }
+                                      : s
+                                  )
                                 )
-                              )
-                            }
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
-                          >
-                            Mark Done
-                          </button> */}
+                              }
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
+                            >
+                              Mark Done
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -521,7 +539,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
           {/* Center: Document/Focus area placeholder */}
           <main className="col-span-12 md:col-span-7">
-            <PDFPane url={pdfUrl} />
+            <PDFPaneIframe url={pdfUrl} />
           </main>
 
           {/* Right: Vertical draining timer */}
@@ -544,34 +562,54 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               ></div>
             </div>
             <div className="mt-6 flex flex-col items-center gap-3">
-              {!isPaused ? (
-                <button
-                  onClick={pauseSprint}
-                  className="px-3 py-2 rounded-lg border text-gray-700 w-full"
-                >
-                  Pause
-                </button>
+              {isActive ? (
+                <>
+                  {!isPaused ? (
+                    <button
+                      onClick={pauseSprint}
+                      className="px-3 py-2 rounded-lg border text-gray-700 w-full"
+                    >
+                      Pause
+                    </button>
+                  ) : (
+                    <button
+                      onClick={resumeSprint}
+                      className="px-3 py-2 rounded-lg border text-gray-700 w-full"
+                    >
+                      Resume
+                    </button>
+                  )}
+                  <button
+                    onClick={completeAndNext}
+                    className="px-3 py-2 rounded-lg border border-emerald-200 text-emerald-700 w-full"
+                  >
+                    Complete & Next
+                  </button>
+                  <button
+                    onClick={stopSprint}
+                    className="px-3 py-2 rounded-lg border border-red-200 text-red-700 w-full"
+                  >
+                    Stop
+                  </button>
+                </>
               ) : (
                 <button
-                  onClick={resumeSprint}
-                  className="px-3 py-2 rounded-lg border text-gray-700 w-full"
+                  onClick={() => {
+                    startSprint(
+                      steps.findIndex((s) => !s.isCompleted) !== -1
+                        ? steps.findIndex((s) => !s.isCompleted)
+                        : 0,
+                      durationMin
+                    );
+                  }}
+                  className="px-3 py-2 rounded-lg border text-white w-full"
+                  style={{ backgroundColor: "var(--orange-500)" }}
                 >
-                  Resume
+                  Start
                 </button>
               )}
-              <button
-                onClick={completeAndNext}
-                className="px-3 py-2 rounded-lg border border-emerald-200 text-emerald-700 w-full"
-              >
-                Complete & Next
-              </button>
-              <button
-                onClick={stopSprint}
-                className="px-3 py-2 rounded-lg border border-red-200 text-red-700 w-full"
-              >
-                Stop
-              </button>
             </div>
+
             <div className="mt-8 text-sm text-gray-500 space-y-1">
               <div className="flex justify-between">
                 <span>Session Progress</span>
