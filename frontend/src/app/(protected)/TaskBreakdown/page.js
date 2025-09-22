@@ -20,7 +20,8 @@ import {
   Square,
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
-import AiBuddy from "@/components/features/ai-buddy/AiBuddy";
+
+import AiBuddy from "@/components/features/ai-buddy/AiBuddy"
 
 // ----- helpers -----
 const classNames = (...c) => c.filter(Boolean).join(" ");
@@ -761,6 +762,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       {/* Sticky Bottom Timer Bar */}
       {(isActive || finished) && (
         <div className="fixed bottom-0 left-0 right-0 z-40">
+
           <AiBuddy />
           <div className=" mx-auto max-w-5xl">
             <div className="m-3 rounded-2xl border border-gray-200 bg-white shadow-xl">
