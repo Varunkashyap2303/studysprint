@@ -6,15 +6,11 @@ import {
   Edit3,
   Trash2,
   Plus,
-  Link as LinkIcon,
   Timer,
   Play,
-  Pause,
   Award,
   ArrowRight,
-  CheckCircle2,
-  RotateCcw,
-  Square,
+  Loader2,
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
@@ -304,7 +300,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   };
 
   const handleStartSprint = () => {
-
     setOpen(true);
   };
 
@@ -623,7 +618,10 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             <DropzoneSection onUploaded={handleUploaded} />
             <div className="mt-3 text-sm">
               {loading && (
-                <span className="text-gray-600">Processing your file…</span>
+                <div className="flex items-center text-gray-600">
+                  <Loader2 className="animate-spin mr-2 h-4 w-4" />
+                  Processing your file…
+                </div>
               )}
               {!loading && error && (
                 <span className="text-red-600">Error: {error}</span>

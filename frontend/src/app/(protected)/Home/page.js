@@ -37,12 +37,22 @@ export default function Home() {
               guidance, and a supportive community to help you thrive
               academically and personally.
             </p>
-            <Button
-              size="lg"
-              // className="bg-orange-600 hover:bg-orange-700 text-white px-8 py-4 text-lg rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200"
-            >
-              <Link href="/BTSPackage">Build your Back-to-School Package</Link>
-            </Button>
+            <div className="flex flex-col items-start space-y-4">
+              <Button
+                size="lg"
+                className="bg-orange-400 hover:bg-orange-450 text-white px-8 py-4 text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200"
+              >
+                <Link href="/BTSPackage">
+                  Build your Back-to-School Package
+                </Link>
+              </Button>
+              <Button
+                size="lg"
+                className="bg-orange-400 hover:bg-orange-450 text-white px-8 py-4 text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200"
+              >
+                <Link href="/StudySprint">Start a Study Sprint</Link>
+              </Button>
+            </div>
           </div>
           <div className="order-1 lg:order-2">
             <div className="relative">
