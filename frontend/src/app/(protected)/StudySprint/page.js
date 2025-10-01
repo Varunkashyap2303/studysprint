@@ -16,7 +16,7 @@ import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
 import PDFPaneIframe from "@/components/features/pdf-reader/PDFPanelClient";
 import NudgeAgent from "@/lib/nudgeAgent";
-import AiBuddyModeModal from "@/components/features/ai-buddy/aiModel";
+import AiBuddyModeModal from "@/components/features/ai-buddy/ModeSelector";
 // import dynamic from "next/dynamic";
 
 // const PDFPane = dynamic(
@@ -208,6 +208,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             i === currentIndex ? { ...s, isCompleted: true } : s
           )
         );
+        window.nudges?.recordTaskCompleted?.();
       }
     }, 250);
     return () => clearInterval(intervalRef.current);
@@ -297,6 +298,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     setIsActive(true);
     if (typeof onNavigateToStudy === "function")
       onNavigateToStudy(steps, minutes);
+    window.nudges?.setActiveTask?.(steps[safeIndex]?.id || "focus-task");
   };
 
   const handleStartSprint = () => {
@@ -317,11 +319,21 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     }
   };
 
+  // const stopSprint = () => {
+  //   clearInterval(intervalRef.current);
+  //   setIsActive(false);
+  //   setIsPaused(false);
+  //   setFinished(false);
+  //   setRemainingSec(selectedTimer * 60);
+  // };
   const stopSprint = () => {
     clearInterval(intervalRef.current);
+    intervalRef.current = null;
+    targetRef.current = null;
     setIsActive(false);
     setIsPaused(false);
     setFinished(false);
+    setDurationMin(selectedTimer);
     setRemainingSec(selectedTimer * 60);
   };
 
@@ -468,19 +480,20 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                         <div className="mt-3 flex items-center gap-2">
                           {t.isCompleted ? (
                             <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
-                              ✓ Done!
+                              ✓ Done
                             </span>
                           ) : (
                             <button
-                              onClick={() =>
+                              onClick={() => {
                                 setSteps((prev) =>
                                   prev.map((s) =>
                                     s.id === t.id
                                       ? { ...s, isCompleted: true }
                                       : s
                                   )
-                                )
-                              }
+                                );
+                                window.nudges?.recordTaskCompleted?.();
+                              }}
                               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
                             >
                               Mark Done
@@ -505,26 +518,53 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             <div className="w-full text-sm text-gray-500 mb-2 text-center">
               Time Remaining
             </div>
-            <div className="text-2xl font-semibold tabular-nums mb-4 text-right">
+
+            <div
+              className="text-2xl font-semibold tabular-nums mb-4 text-right"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {formatClock(remainingSec)}
             </div>
-            <div className="h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden flex flex-col">
-              {/* Gray grows from the top, Blue shrinks from the bottom to top */}
+
+            <div
+              className="relative h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={donePct}
+              aria-label="Session progress"
+            >
               <div
-                style={{ height: `${donePct}%` }}
-                className="bg-gray-300/70 transition-all duration-200"
-              ></div>
-              <div
-                style={{ height: `${remainPct}%` }}
-                className="bg-blue-500 transition-all duration-200"
-              ></div>
+                className="h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden flex flex-col"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={donePct}
+                aria-label="Session progress"
+              >
+                <div
+                  style={{ height: `${donePct}%` }}
+                  className="bg-gray-300/70 transition-[height] duration-300 will-change-[height]"
+                />
+                <div
+                  style={{ height: `${100 - donePct}%` }}
+                  className="bg-blue-500 transition-[height] duration-300 will-change-[height]"
+                />
+              </div>
+
+              {/* put nudge agent at the outside */}
+            </div>
+            <div className="fixed bottom-6 right-6 z-50">
               <NudgeAgent
                 initialMode={aiMode}
                 initialBodyDoubling={true}
                 showControls={false}
-                position="right"
+                position="center"
               />
             </div>
+
+            {/* control section */}
             <div className="mt-6 flex flex-col items-center gap-3">
               {isActive ? (
                 <>
@@ -553,12 +593,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               ) : (
                 <button
                   onClick={() => {
-                    startSprint(
-                      steps.findIndex((s) => !s.isCompleted) !== -1
-                        ? steps.findIndex((s) => !s.isCompleted)
-                        : 0,
-                      durationMin
-                    );
+                    startSprint(firstIncompleteIndex, selectedTimer);
                   }}
                   className="px-3 py-2 rounded-lg border text-white w-full"
                   style={{ backgroundColor: "var(--orange-500)" }}
@@ -568,6 +603,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               )}
             </div>
 
+            {/* info section */}
             <div className="mt-8 text-sm text-gray-500 space-y-1">
               <div className="flex justify-between">
                 <span>Session Progress</span>
