@@ -1,8 +1,8 @@
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
-import { runOnce } from "@/lib/agents.js";
-import { savePlanToS3 } from "@/lib/savePlan.js";
+import { runOnce } from "@/lib/TaskBreakdowns/agents.js";
+import { savePlanToS3 } from "@/lib/TaskBreakdowns/savePlan.js";
 
 export async function POST(req) {
   try {
@@ -16,7 +16,7 @@ export async function POST(req) {
     // Use rawText if present; otherwise LAZY-load the S3/PDF extractor
     let briefText = rawText ?? null;
     if (!briefText && s3Key) {
-      const { getAssignmentTextFromS3 } = await import("@/lib/s3Text.js");
+      const { getAssignmentTextFromS3 } = await import("@/lib/TaskBreakdowns/s3Text.js");
       briefText = await getAssignmentTextFromS3(s3Key);
     }
 
