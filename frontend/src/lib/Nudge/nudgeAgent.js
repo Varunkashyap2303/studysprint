@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createNudgeService } from "@/lib/nudgeService"; // ← 依你的專案路徑調整
+import { createNudgeService } from "@/lib/Nudge/nudgeService"; // ← 依你的專案路徑調整
 
 /**
  * NudgeAgent

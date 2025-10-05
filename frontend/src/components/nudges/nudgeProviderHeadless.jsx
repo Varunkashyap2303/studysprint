@@ -1,12 +1,19 @@
 // src/components/nudges/NudgeProviderHeadless.jsx
 "use client";
-import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { createNudgeService } from "@/lib/nudgeService";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { createNudgeService } from "@/lib/Nudge/nudgeService";
 
 const NudgeCtx = createContext(null);
 export function useNudges() {
   const ctx = useContext(NudgeCtx);
-  if (!ctx) throw new Error("useNudges must be used within <NudgeProviderHeadless>");
+  if (!ctx)
+    throw new Error("useNudges must be used within <NudgeProviderHeadless>");
   return ctx;
 }
 
@@ -34,17 +41,20 @@ export default function NudgeProviderHeadless({ children, onNudge, prefs }) {
     };
   }, [prefs, onNudge]);
 
-  const api = useMemo(() => ({
-    recordTaskCreated: () => serviceRef.current?.recordTaskCreated(),
-    recordTaskCompleted: () => serviceRef.current?.recordTaskCompleted(),
-    setActiveTask: (id) => serviceRef.current?.setActiveTask(id),
-    setMode: (m) => serviceRef.current?.setMode(m),
-    setEnabled: (b) => serviceRef.current?.setEnabled(b),
-    setBodyDoubling: (b) => serviceRef.current?.setBodyDoubling(b),   // <- NEW
-    recordInteraction: () => serviceRef.current?.recordInteraction(), // <- NEW
-    getElapsedMs: () => serviceRef.current?.getElapsedMs() ?? 0,
-    getMode: () => serviceRef.current?.getMode() ?? "ENCOURAGING",
-  }), []);
+  const api = useMemo(
+    () => ({
+      recordTaskCreated: () => serviceRef.current?.recordTaskCreated(),
+      recordTaskCompleted: () => serviceRef.current?.recordTaskCompleted(),
+      setActiveTask: (id) => serviceRef.current?.setActiveTask(id),
+      setMode: (m) => serviceRef.current?.setMode(m),
+      setEnabled: (b) => serviceRef.current?.setEnabled(b),
+      setBodyDoubling: (b) => serviceRef.current?.setBodyDoubling(b), // <- NEW
+      recordInteraction: () => serviceRef.current?.recordInteraction(), // <- NEW
+      getElapsedMs: () => serviceRef.current?.getElapsedMs() ?? 0,
+      getMode: () => serviceRef.current?.getMode() ?? "ENCOURAGING",
+    }),
+    []
+  );
 
   return <NudgeCtx.Provider value={api}>{children}</NudgeCtx.Provider>;
 }

@@ -15,7 +15,7 @@ import {
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
 import PDFPaneIframe from "@/components/features/pdf-reader/PDFPanelClient";
-import NudgeAgent from "@/lib/nudgeAgent";
+import NudgeAgent from "@/lib/Nudge/nudgeAgent";
 import AiBuddyModeModal from "@/components/features/ai-buddy/ModeSelector";
 // import dynamic from "next/dynamic";
 
