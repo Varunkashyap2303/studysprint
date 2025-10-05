@@ -319,13 +319,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     }
   };
 
-  // const stopSprint = () => {
-  //   clearInterval(intervalRef.current);
-  //   setIsActive(false);
-  //   setIsPaused(false);
-  //   setFinished(false);
-  //   setRemainingSec(selectedTimer * 60);
-  // };
   const stopSprint = () => {
     clearInterval(intervalRef.current);
     intervalRef.current = null;
