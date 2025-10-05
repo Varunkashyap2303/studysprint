@@ -111,7 +111,7 @@ export function DropzoneSection({ onUploaded }) {
           xhr.send(file);
         });
 
-        setStatus(`Done: ${file.name}`);
+        // setStatus(`Done: ${file.name}`);
         if (onUploaded) onUploaded({ key, file });
         // TODO: tell our API the upload is complete and we can start processing
       } catch (err) {
@@ -179,7 +179,7 @@ export function DropzoneSection({ onUploaded }) {
           </button>
         </>
       )}
-      <p className="text-sm text-gray-500">{status}</p>
+      {/* <p className="text-sm text-gray-500">{status}</p> */}
     </div>
   );
 }

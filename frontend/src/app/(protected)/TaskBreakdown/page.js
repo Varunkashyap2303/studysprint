@@ -21,9 +21,16 @@ import {
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 
+import AiBuddy from "@/components/features/ai-buddy/AiBuddy"
+
 // ----- helpers -----
 const classNames = (...c) => c.filter(Boolean).join(" ");
-const clamp2 = { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" };
+const clamp2 = {
+  display: "-webkit-box",
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
+};
 
 function formatMinutes(m) {
   const n = Number(m || 0);
@@ -39,6 +46,7 @@ function formatClock(sec) {
   const r = s % 60;
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
+
 function categoryStyle(cat) {
   switch (cat) {
     case "research":
@@ -77,10 +85,12 @@ function playChime() {
 
 // Fallback steps until a plan is generated
 const defaultSteps = [
-  { id: "1", title: "Research", description: "Gather information and sources for your topic", isCompleted: false },
-  { id: "2", title: "Outline", description: "Create a structured plan with main points", isCompleted: false },
-  { id: "3", title: "Draft", description: "Write your first version without worrying about perfection", isCompleted: false },
-  { id: "4", title: "Review & Edit", description: "Polish your work and check for improvements", isCompleted: false },
+  {
+    id: "1",
+    title: "Task Title",
+    description: "Edit your step here",
+    isCompleted: false,
+  },
 ];
 
 const timerOptions = [
@@ -104,7 +114,9 @@ function normalizePlanToSteps(plan) {
       estimated_minutes: t.estimated_minutes ?? 0,
       confidence: t.confidence ?? 0.7,
       dependencies: Array.isArray(t.dependencies) ? t.dependencies : [],
-      acceptance_criteria: Array.isArray(t.acceptance_criteria) ? t.acceptance_criteria : [],
+      acceptance_criteria: Array.isArray(t.acceptance_criteria)
+        ? t.acceptance_criteria
+        : [],
       category: t.category ?? null,
     },
   }));
@@ -156,7 +168,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
         playChime();
         // Mark current step completed
         setSteps((prev) =>
-          prev.map((s, i) => (i === currentIndex ? { ...s, isCompleted: true } : s))
+          prev.map((s, i) =>
+            i === currentIndex ? { ...s, isCompleted: true } : s
+          )
         );
       }
     }, 250);
@@ -198,16 +212,22 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     }
   };
 
-  const toggleDetails = (id) => setOpenDetails((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleDetails = (id) =>
+    setOpenDetails((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const handleEditStep = (stepId, newTitle, newDescription) => {
     setSteps((prev) =>
-      prev.map((step) => (step.id === stepId ? { ...step, title: newTitle, description: newDescription } : step))
+      prev.map((step) =>
+        step.id === stepId
+          ? { ...step, title: newTitle, description: newDescription }
+          : step
+      )
     );
     setEditingStep(null);
   };
 
-  const handleDeleteStep = (stepId) => setSteps((prev) => prev.filter((step) => step.id !== stepId));
+  const handleDeleteStep = (stepId) =>
+    setSteps((prev) => prev.filter((step) => step.id !== stepId));
 
   const handleAddStep = () => {
     const newStep = {
@@ -229,12 +249,19 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
         title: `${previousStep.title} + ${currentStep.title}`,
         description: `${previousStep.description} and ${currentStep.description}`,
       };
-      setSteps((prev) => [...prev.slice(0, stepIndex - 1), mergedStep, ...prev.slice(stepIndex + 1)]);
+      setSteps((prev) => [
+        ...prev.slice(0, stepIndex - 1),
+        mergedStep,
+        ...prev.slice(stepIndex + 1),
+      ]);
     }
   };
 
   // ---- Sprint controls ----
-  const startSprint = (index = firstIncompleteIndex, minutes = selectedTimer) => {
+  const startSprint = (
+    index = firstIncompleteIndex,
+    minutes = selectedTimer
+  ) => {
     const safeIndex = Math.max(0, Math.min(steps.length - 1, index));
     setCurrentIndex(safeIndex);
     setDurationMin(minutes);
@@ -249,10 +276,18 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       onNavigateToStudy(steps, minutes);
     }
     // scroll to bottom bar
-    setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }), 50);
+    setTimeout(
+      () =>
+        window.scrollTo({
+          top: document.body.scrollHeight,
+          behavior: "smooth",
+        }),
+      50
+    );
   };
 
-  const handleStartSprint = () => startSprint(firstIncompleteIndex, selectedTimer);
+  const handleStartSprint = () =>
+    startSprint(firstIncompleteIndex, selectedTimer);
 
   const pauseSprint = () => {
     if (!isActive || isPaused) return;
@@ -320,7 +355,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   }, [isActive, isPaused, remainingSec]);
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-28"> {/* bottom padding for sticky bar */}
+    <div className="min-h-screen bg-gray-50 pb-28">
+      {" "}
+      {/* bottom padding for sticky bar */}
       {/* Hero Section */}
       <div className="relative py-16 px-4 overflow-hidden bg-white">
         <div className="absolute inset-0 overflow-hidden">
@@ -330,7 +367,10 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
         <div className="relative max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-lg mb-8 border border-gray-100">
-            <Target className="h-8 w-8" style={{ color: "var(--orange-500)" }} />
+            <Target
+              className="h-8 w-8"
+              style={{ color: "var(--orange-500)" }}
+            />
           </div>
 
           <h1 className="text-4xl md:text-5xl font-semibold text-gray-900 mb-6 tracking-tight">
@@ -338,20 +378,26 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           </h1>
 
           <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed mb-8">
-            Let&apos;s split your work into smaller steps you can manage. Each step brings you closer to success.
+            Let&apos;s split your work into smaller steps you can manage. Each
+            step brings you closer to success.
           </p>
         </div>
       </div>
-
       {/* Main Content */}
       <div className="relative py-16 px-4">
         <div className="relative max-w-5xl mx-auto z-10">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-8">
             <DropzoneSection onUploaded={handleUploaded} />
             <div className="mt-3 text-sm">
-              {loading && <span className="text-gray-600">Processing your file…</span>}
-              {!loading && error && <span className="text-red-600">Error: {error}</span>}
-              {!loading && !error && planMeta && <span className="text-green-700">Task plan generated ✓</span>}
+              {loading && (
+                <span className="text-gray-600">Processing your file…</span>
+              )}
+              {!loading && error && (
+                <span className="text-red-600">Error: {error}</span>
+              )}
+              {!loading && !error && planMeta && (
+                <span className="text-green-700">Task plan generated ✓</span>
+              )}
             </div>
           </div>
 
@@ -359,7 +405,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-8">
             <div className="flex items-center justify-between mb-8">
               <div>
-                <h2 className="text-2xl font-semibold text-gray-900 mb-2">Your Task Steps</h2>
+                <h2 className="text-2xl font-semibold text-gray-900 mb-2">
+                  Your Task Steps
+                </h2>
                 <p className="text-gray-600">
                   {planMeta
                     ? "These steps were generated from your uploaded assignment. You can still edit them."
@@ -371,7 +419,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               <div className="flex items-center space-x-3 bg-green-50 px-4 py-2 rounded-xl">
                 <Award className="h-5 w-5 text-green-600" />
                 <div className="text-center">
-                  <div className="font-semibold text-green-800">{streakCount}</div>
+                  <div className="font-semibold text-green-800">
+                    {streakCount}
+                  </div>
                   <div className="text-xs text-green-600">Day Streak</div>
                 </div>
               </div>
@@ -382,26 +432,38 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               {steps.map((step, index) => {
                 const est = step._meta?.estimated_minutes ?? 0;
                 const cat = step._meta?.category ?? null;
-                const depCount = Array.isArray(step._meta?.dependencies) ? step._meta.dependencies.length : 0;
-                const conf = Math.max(0, Math.min(1, Number(step._meta?.confidence ?? 0.7)));
+                const depCount = Array.isArray(step._meta?.dependencies)
+                  ? step._meta.dependencies.length
+                  : 0;
+                const conf = Math.max(
+                  0,
+                  Math.min(1, Number(step._meta?.confidence ?? 0.7))
+                );
                 const isOpen = !!openDetails[step.id];
-                const isFocused = index === currentIndex && isActive && !isPaused;
+                const isFocused =
+                  index === currentIndex && isActive && !isPaused;
 
                 return (
                   <div
                     key={step.id}
                     className={classNames(
                       "bg-white rounded-xl p-5 border shadow-[0_1px_0_0_rgba(0,0,0,0.04)] transition-all duration-200",
-                      isFocused ? "border-orange-300 ring-2 ring-orange-100" : "border-gray-100 hover:shadow-md"
+                      isFocused
+                        ? "border-orange-300 ring-2 ring-orange-100"
+                        : "border-gray-100 hover:shadow-md"
                     )}
                   >
                     {/* Header row */}
                     <div className="flex items-start justify-between">
                       <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center">
-                          <span className="text-sm font-semibold text-orange-700">{index + 1}</span>
+                          <span className="text-sm font-semibold text-orange-700">
+                            {index + 1}
+                          </span>
                         </div>
-                        <h3 className="font-semibold text-gray-900 leading-6">{step.title}</h3>
+                        <h3 className="font-semibold text-gray-900 leading-6">
+                          {step.title}
+                        </h3>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -425,7 +487,11 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                         <button
                           onClick={() =>
                             setSteps((prev) =>
-                              prev.map((s) => (s.id === step.id ? { ...s, isCompleted: !s.isCompleted } : s))
+                              prev.map((s) =>
+                                s.id === step.id
+                                  ? { ...s, isCompleted: !s.isCompleted }
+                                  : s
+                              )
                             )
                           }
                           className={classNames(
@@ -461,14 +527,22 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                       {/* Confidence meter */}
                       <div className="ml-auto w-28">
                         <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                          <div className="h-1.5 bg-emerald-500" style={{ width: `${Math.round(conf * 100)}%` }} />
+                          <div
+                            className="h-1.5 bg-emerald-500"
+                            style={{ width: `${Math.round(conf * 100)}%` }}
+                          />
                         </div>
-                        <div className="text-[10px] text-gray-500 mt-1">confidence {Math.round(conf * 100)}%</div>
+                        <div className="text-[10px] text-gray-500 mt-1">
+                          confidence {Math.round(conf * 100)}%
+                        </div>
                       </div>
                     </div>
 
                     {/* Description (clamped) */}
-                    <p className="mt-3 text-sm text-gray-600 leading-relaxed" style={clamp2}>
+                    <p
+                      className="mt-3 text-sm text-gray-600 leading-relaxed"
+                      style={clamp2}
+                    >
                       {step.description}
                     </p>
 
@@ -524,13 +598,21 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                           type="text"
                           defaultValue={step.title}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                          onBlur={(e) => handleEditStep(step.id, e.target.value, step.description)}
+                          onBlur={(e) =>
+                            handleEditStep(
+                              step.id,
+                              e.target.value,
+                              step.description
+                            )
+                          }
                         />
                         <textarea
                           defaultValue={step.description}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
                           rows={2}
-                          onBlur={(e) => handleEditStep(step.id, step.title, e.target.value)}
+                          onBlur={(e) =>
+                            handleEditStep(step.id, step.title, e.target.value)
+                          }
                         />
                       </div>
                     )}
@@ -538,23 +620,31 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                     {/* Collapsible: acceptance criteria & deps */}
                     {isOpen && (
                       <div className="mt-4 rounded-lg border border-gray-100 bg-gray-50 p-4">
-                        {Array.isArray(step._meta?.acceptance_criteria) && step._meta.acceptance_criteria.length > 0 && (
-                          <>
-                            <div className="text-xs font-semibold text-gray-700 mb-2">Acceptance criteria</div>
-                            <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
-                              {step._meta.acceptance_criteria.map((a, i) => (
-                                <li key={i}>{a}</li>
-                              ))}
-                            </ul>
-                          </>
-                        )}
+                        {Array.isArray(step._meta?.acceptance_criteria) &&
+                          step._meta.acceptance_criteria.length > 0 && (
+                            <>
+                              <div className="text-xs font-semibold text-gray-700 mb-2">
+                                Acceptance criteria
+                              </div>
+                              <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
+                                {step._meta.acceptance_criteria.map((a, i) => (
+                                  <li key={i}>{a}</li>
+                                ))}
+                              </ul>
+                            </>
+                          )}
 
-                        {Array.isArray(step._meta?.dependencies) && step._meta.dependencies.length > 0 && (
-                          <div className="mt-3">
-                            <div className="text-xs font-semibold text-gray-700 mb-1">Depends on</div>
-                            <div className="text-sm text-gray-700">{step._meta.dependencies.join(", ")}</div>
-                          </div>
-                        )}
+                        {Array.isArray(step._meta?.dependencies) &&
+                          step._meta.dependencies.length > 0 && (
+                            <div className="mt-3">
+                              <div className="text-xs font-semibold text-gray-700 mb-1">
+                                Depends on
+                              </div>
+                              <div className="text-sm text-gray-700">
+                                {step._meta.dependencies.join(", ")}
+                              </div>
+                            </div>
+                          )}
                       </div>
                     )}
                   </div>
@@ -575,8 +665,12 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           {/* Sprint Mode Section */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 mb-24">
             <div className="text-center mb-8">
-              <h2 className="text-2xl font-semibold text-gray-900 mb-2">Choose Your Sprint Time</h2>
-              <p className="text-gray-600">Short focus bursts help you stay concentrated and motivated</p>
+              <h2 className="text-2xl font-semibold text-gray-900 mb-2">
+                Choose Your Sprint Time
+              </h2>
+              <p className="text-gray-600">
+                Short focus bursts help you stay concentrated and motivated
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -597,13 +691,17 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                     <div
                       className={classNames(
                         "w-12 h-12 rounded-xl flex items-center justify-center",
-                        selectedTimer === option.value ? "bg-orange-100" : "bg-gray-100"
+                        selectedTimer === option.value
+                          ? "bg-orange-100"
+                          : "bg-gray-100"
                       )}
                     >
                       <Timer
                         className={classNames(
                           "h-6 w-6",
-                          selectedTimer === option.value ? "text-orange-600" : "text-gray-600"
+                          selectedTimer === option.value
+                            ? "text-orange-600"
+                            : "text-gray-600"
                         )}
                       />
                     </div>
@@ -612,7 +710,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                     <div
                       className={classNames(
                         "text-xl font-semibold mb-1",
-                        selectedTimer === option.value ? "text-orange-900" : "text-gray-900"
+                        selectedTimer === option.value
+                          ? "text-orange-900"
+                          : "text-gray-900"
                       )}
                     >
                       {option.label}
@@ -620,7 +720,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                     <div
                       className={classNames(
                         "text-sm",
-                        selectedTimer === option.value ? "text-orange-600" : "text-gray-500"
+                        selectedTimer === option.value
+                          ? "text-orange-600"
+                          : "text-gray-500"
                       )}
                     >
                       {option.description}
@@ -636,9 +738,13 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                 disabled={isActive}
                 className={classNames(
                   "inline-flex items-center space-x-3 px-8 py-4 rounded-xl font-semibold text-white transition-all duration-300",
-                  isActive ? "bg-gray-400 cursor-not-allowed" : "hover:scale-105 hover:shadow-lg"
+                  isActive
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "hover:scale-105 hover:shadow-lg"
                 )}
-                style={{ backgroundColor: isActive ? undefined : "var(--orange-500)" }}
+                style={{
+                  backgroundColor: isActive ? undefined : "var(--orange-500)",
+                }}
               >
                 <Play className="h-5 w-5" />
                 <span>Start {selectedTimer} Minute Sprint</span>
@@ -646,29 +752,36 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               </button>
 
               <p className="text-sm text-gray-500 mt-4">
-                You have {steps.length} steps ready • {steps.filter((s) => s.isCompleted).length} completed
+                You have {steps.length} steps ready •{" "}
+                {steps.filter((s) => s.isCompleted).length} completed
               </p>
             </div>
           </div>
         </div>
       </div>
-
       {/* Sticky Bottom Timer Bar */}
       {(isActive || finished) && (
         <div className="fixed bottom-0 left-0 right-0 z-40">
-          <div className="mx-auto max-w-5xl">
+
+          <AiBuddy />
+          <div className=" mx-auto max-w-5xl">
             <div className="m-3 rounded-2xl border border-gray-200 bg-white shadow-xl">
               {/* progress */}
               <div className="h-1.5 bg-gray-100 rounded-t-2xl overflow-hidden">
                 <div
                   className="h-1.5 bg-orange-500"
-                  style={{ width: `${progressPct}%`, transition: "width 200ms linear" }}
+                  style={{
+                    width: `${progressPct}%`,
+                    transition: "width 200ms linear",
+                  }}
                 />
               </div>
 
               <div className="p-4 md:p-5 flex flex-col md:flex-row md:items-center gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs uppercase tracking-wide text-gray-500">Now focusing</div>
+                  <div className="text-xs uppercase tracking-wide text-gray-500">
+                    Now focusing
+                  </div>
                   <div className="font-semibold text-gray-900 truncate">
                     {currentStep ? currentStep.title : "—"}
                   </div>
@@ -731,7 +844,8 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               {finished && (
                 <div className="px-4 pb-4 md:px-5 md:pb-5 -mt-2">
                   <div className="text-sm text-gray-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2">
-                    Time&apos;s up! Nice work. You can start another sprint or move to the next task.
+                    Time&apos;s up! Nice work. You can start another sprint or
+                    move to the next task.
                   </div>
                 </div>
               )}
