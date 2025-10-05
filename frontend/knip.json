@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+  "entry": [
+    "src/app/**/*",
+    "src/pages/**/*",
+    "src/middleware.ts",
+    "next.config.*"
+  ],
+  "project": ["src/**/*.{ts,tsx,js,jsx}"],
+  "ignore": [
+    "src/components/mascot/**", // add folders you know are special
+    "src/components/**/index.{ts,tsx}" // barrel files are often re-export hubs
+  ],
+  "ignoreExportsUsedInFile": true
+}
