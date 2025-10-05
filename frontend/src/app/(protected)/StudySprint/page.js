@@ -1,6 +1,6 @@
 "use client";
-
-import { useEffect, useMemo, useRef, useState } from "react";
+import Lottie from "lottie-react";
+import { useEffect, useMemo, useRef, useState, memo } from "react";
 import {
   Target,
   Edit3,
@@ -17,29 +17,7 @@ import Seedling from "@/components/mascot/SprintMascot";
 import PDFPaneIframe from "@/components/features/pdf-reader/PDFPanelClient";
 import NudgeAgent from "@/lib/Nudge/nudgeAgent";
 import AiBuddyModeModal from "@/components/features/ai-buddy/ModeSelector";
-// import dynamic from "next/dynamic";
-
-// const PDFPane = dynamic(
-//   () => import("@/components/features/pdf-reader/PDFPanelClient"),
-//   { ssr: false }
-// );
-
-/** ---------------- Helpers ---------------- */
-// const S3_BUCKET =
-//   (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_S3_PUBLIC_BASE) ||
-//   "";
-// async function resolvePdfUrlFromKey(key) {
-//   try {
-//     const r = await fetch(`/api/files/url?s3Key=${encodeURIComponent(key)}`);
-//     if (r.ok) {
-//       const { url } = await r.json();
-//       if (url) return url;
-//     }
-//   } catch {}
-//   if (S3_PUBLIC_BASE) return `${S3_PUBLIC_BASE.replace(/\/$/, "")}/${key}`;
-//   return null;
-// }
-
+// import cat from "../public/cheerupAnimation/LoaderCat.json";
 const classNames = (...c) => c.filter(Boolean).join(" ");
 const clamp2 = {
   display: "-webkit-box",
@@ -82,7 +60,8 @@ function categoryStyle(cat) {
 }
 function playChime() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = "sine";
@@ -145,7 +124,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   /** Plan & steps */
   const [steps, setSteps] = useState(defaultSteps);
   const [planMeta, setPlanMeta] = useState(null);
-  const [expandedId, setExpandedId] = useState(null); // only one open in run mode
+  const [expandedId, setExpandedId] = useState(null); // run: which task card is open
   const [openDetails, setOpenDetails] = useState({}); // setup mode per-card toggle
 
   /** Upload */
@@ -165,11 +144,17 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   const targetRef = useRef(null);
   const intervalRef = useRef(null);
 
-  const [streakCount] = useState(3);
+  /** Rewards */
+  const [streakCount, setStreakCount] = useState(3);
+  const [badgeProgress, setBadgeProgress] = useState({ current: 0, goal: 5 });
+  const [confirmTaskId, setConfirmTaskId] = useState(null);
+
+  /** Others */
   const [pdfUrl, setPdfUrl] = useState(null);
   const [open, setOpen] = useState(false);
   const [aiMode, setAiMode] = useState("ENCOURAGING");
 
+  // === Start flow: choose AI mode → run, and start immediately
   const handleConfirm = (chosenMode) => {
     setAiMode(chosenMode);
     setOpen(false);
@@ -191,26 +176,38 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   useEffect(() => {
     if (!isActive || isPaused) return;
     if (!targetRef.current) return;
+
     clearInterval(intervalRef.current);
     intervalRef.current = setInterval(() => {
       const now = Date.now();
       const remainMs = Math.max(0, targetRef.current - now);
       const sec = Math.ceil(remainMs / 1000);
       setRemainingSec(sec);
+
       if (remainMs <= 0) {
         clearInterval(intervalRef.current);
         setIsActive(false);
         setIsPaused(false);
         setFinished(true);
         playChime();
+
+        // Finish current task
         setSteps((prev) =>
           prev.map((s, i) =>
             i === currentIndex ? { ...s, isCompleted: true } : s
           )
         );
+
+        // Rewards when the timer naturally finishes
+        setStreakCount((c) => c + 1);
+        setBadgeProgress((p) => ({
+          ...p,
+          current: Math.min(p.goal, p.current + 1),
+        }));
         window.nudges?.recordTaskCompleted?.();
       }
     }, 250);
+
     return () => clearInterval(intervalRef.current);
   }, [isActive, isPaused, currentIndex]);
 
@@ -237,19 +234,21 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
         });
       }
       if (!res.ok) throw new Error(await res.text());
+
       const plan = await res.json();
       setPlanMeta(plan);
       const normalized = normalizePlanToSteps(plan);
       setSteps(normalized.length ? normalized : defaultSteps);
+
       try {
         const base = (process.env.NEXT_PUBLIC_S3_PUBLIC_BASE || "").replace(
           /\/$/,
           ""
         );
-        const url = `${base}/${key}`;
-        setPdfUrl(url);
+        setPdfUrl(`${base}/${key}`);
       } catch {}
-      setCurrentStep(2); // move to Choose Time
+
+      setCurrentStep(2);
     } catch (e) {
       setError(e?.message || "Failed to create task breakdown from the file.");
     } finally {
@@ -273,13 +272,13 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     setSteps((prev) => prev.filter((s) => s.id !== stepId));
   const handleAddStep = () =>
     setSteps((prev) => [
-      ...prev,
       {
         id: Date.now().toString(),
         title: "New Step",
         description: "Describe what needs to be done",
         isCompleted: false,
       },
+      ...prev,
     ]);
 
   /** ------------ Sprint controls ------------- */
@@ -296,38 +295,24 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     setFinished(false);
     setIsPaused(false);
     setIsActive(true);
+    setExpandedId(steps[safeIndex]?.id || null);
     if (typeof onNavigateToStudy === "function")
       onNavigateToStudy(steps, minutes);
     window.nudges?.setActiveTask?.(steps[safeIndex]?.id || "focus-task");
   };
 
-  const handleStartSprint = () => {
-    setOpen(true);
-  };
-
+  // Pause / Resume only (no Start/Stop buttons in UI)
   const pauseSprint = () => {
     if (isActive && !isPaused) {
       setIsPaused(true);
       clearInterval(intervalRef.current);
     }
   };
-
   const resumeSprint = () => {
     if (isActive && isPaused) {
       targetRef.current = Date.now() + remainingSec * 1000;
       setIsPaused(false);
     }
-  };
-
-  const stopSprint = () => {
-    clearInterval(intervalRef.current);
-    intervalRef.current = null;
-    targetRef.current = null;
-    setIsActive(false);
-    setIsPaused(false);
-    setFinished(false);
-    setDurationMin(selectedTimer);
-    setRemainingSec(selectedTimer * 60);
   };
 
   const progressPct = useMemo(() => {
@@ -391,24 +376,155 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     </div>
   );
 
+  const ConfirmCompleteModal = ({ open, taskTitle, onCancel, onConfirm }) => {
+    // Inline helper to load & loop a smooth segment of a Lottie animation from /public
+    const CatLottie = memo(function CatLottie({
+      src = "/animations/LoaderCat.json",
+      start = 2,
+      end = 28,
+    }) {
+      const [data, setData] = useState(null);
+
+      // Stable references to avoid re-initialization in Lottie
+      const segment = useMemo(() => [start, end], [start, end]);
+      const rendererSettings = useMemo(
+        () => ({
+          preserveAspectRatio: "xMidYMid meet",
+          progressiveLoad: false,
+          hideOnTransparent: true,
+        }),
+        []
+      );
+      const style = useMemo(
+        () => ({
+          width: "7rem",
+          height: "7rem",
+          willChange: "transform, opacity",
+          transform: "translateZ(0)",
+          backfaceVisibility: "hidden",
+          contain: "paint", // additionally reduce repaint spillover
+        }),
+        []
+      );
+
+      useEffect(() => {
+        let alive = true;
+        fetch(src)
+          .then((r) => r.json())
+          .then((d) => alive && setData(d))
+          .catch(() => setData(null));
+        return () => {
+          alive = false;
+        };
+      }, [src]);
+
+      if (!data) {
+        return (
+          <div
+            className="w-40 h-40 rounded-xl bg-orange-50 border border-orange-100"
+            style={{ contain: "paint" }}
+          />
+        );
+      }
+
+      return (
+        <Lottie
+          animationData={data}
+          loop
+          initialSegment={[start, end]}
+          speed={0.5}
+        />
+      );
+    });
+
+    if (!open) return null;
+
+    return (
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="complete-title"
+      >
+        <div className="bg-white rounded-3xl shadow-xl w-full max-w-md p-6 relative overflow-hidden">
+          {/* soft background accents */}
+          <div
+            className="absolute -top-16 -right-16 w-40 h-40 rounded-full"
+            style={{
+              background:
+                "radial-gradient(120px 120px at center, #ffe9d6, transparent)",
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="absolute -bottom-14 -left-14 w-48 h-48 rounded-full"
+            style={{
+              background:
+                "radial-gradient(140px 140px at center, #e8f7ff, transparent)",
+            }}
+            aria-hidden="true"
+          />
+
+          {/* accessible title */}
+          <h3 id="complete-title" className="sr-only">
+            Mark as complete
+          </h3>
+
+          {/* mascot + message */}
+          <div className="flex items-center gap-4 mb-5">
+            <div className="w-40 h-40">
+              <CatLottie src="/animations/LoaderCat.json" start={2} end={28} />
+            </div>
+            <div>
+              {taskTitle && (
+                <div className="text-xs text-gray-500 mt-1">{taskTitle}</div>
+              )}
+              <div className="rounded-2xl px-4 py-2 mt-4 bg-amber-50 border border-amber-200 text-amber-900 text-sm font-semibold shadow-sm">
+                Great job! You did it!
+              </div>
+            </div>
+          </div>
+
+          {/* actions */}
+          <div className="mt-2 flex justify-end gap-3">
+            {typeof onCancel === "function" && (
+              <button
+                onClick={onCancel}
+                className="px-3 py-2 rounded-lg border border-gray-200 text-gray-700 bg-white"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              onClick={onConfirm}
+              className="px-4 py-2 rounded-lg text-white"
+              style={{ backgroundColor: "var(--orange-500)" }}
+            >
+              Confirm
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   /** ---------------- Render: SETUP vs RUN ---------------- */
   if (mode === "run") {
-    // Three-column focus layout
     const total = Math.max(1, durationMin * 60);
     const done = Math.max(0, total - remainingSec);
     const donePct = Math.min(100, Math.round((done / total) * 100));
-    const remainPct = 100 - donePct; // blue
 
     return (
       <div className="min-h-screen bg-gray-50">
         {/* Top bar with timer & back */}
-        <div className="sticky top-0 z-30  backdrop-blur ">
+        <div className="sticky top-0 z-30 backdrop-blur">
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
             <button
               className="text-gray-600 pt-4"
               onClick={() => {
+                // Leaving run mode; keep timer state as-is, or pause for safety
                 setMode("setup");
-                stopSprint();
+                setIsPaused(true);
               }}
             >
               ← Back to Setup
@@ -477,16 +593,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                             </span>
                           ) : (
                             <button
-                              onClick={() => {
-                                setSteps((prev) =>
-                                  prev.map((s) =>
-                                    s.id === t.id
-                                      ? { ...s, isCompleted: true }
-                                      : s
-                                  )
-                                );
-                                window.nudges?.recordTaskCompleted?.();
-                              }}
+                              onClick={() => setConfirmTaskId(t.id)}
                               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
                             >
                               Mark Done
@@ -501,7 +608,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             </div>
           </aside>
 
-          {/* Center: Document/Focus area placeholder */}
+          {/* Center: Document/Focus area */}
           <main className="col-span-12 md:col-span-7">
             <PDFPaneIframe url={pdfUrl} />
           </main>
@@ -528,14 +635,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               aria-valuenow={donePct}
               aria-label="Session progress"
             >
-              <div
-                className="h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden flex flex-col"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={donePct}
-                aria-label="Session progress"
-              >
+              <div className="h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden flex flex-col">
                 <div
                   style={{ height: `${donePct}%` }}
                   className="bg-gray-300/70 transition-[height] duration-300 will-change-[height]"
@@ -546,8 +646,31 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                 />
               </div>
 
-              {/* put nudge agent at the outside */}
+              {/* Badge progress */}
+              <div className="mt-4">
+                <div className="text-sm text-gray-600 mb-1">Badge Progress</div>
+                <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-2 bg-amber-500 transition-all duration-300"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (badgeProgress.current /
+                            Math.max(1, badgeProgress.goal)) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <div className="text-xs text-gray-500 mt-1">
+                  {badgeProgress.current}/{badgeProgress.goal} tasks
+                </div>
+              </div>
             </div>
+
+            {/* Nudge agent */}
             <div className="fixed bottom-6 right-6 z-50">
               <NudgeAgent
                 initialMode={aiMode}
@@ -557,43 +680,24 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               />
             </div>
 
-            {/* control section */}
+            {/* controls: ONLY Pause / Resume */}
             <div className="mt-6 flex flex-col items-center gap-3">
-              {isActive ? (
-                <>
-                  {!isPaused ? (
-                    <button
-                      onClick={pauseSprint}
-                      className="px-3 py-2 rounded-lg border text-gray-700 w-full"
-                    >
-                      Pause
-                    </button>
-                  ) : (
-                    <button
-                      onClick={resumeSprint}
-                      className="px-3 py-2 rounded-lg border text-gray-700 w-full"
-                    >
-                      Resume
-                    </button>
-                  )}
+              {isActive &&
+                (!isPaused ? (
                   <button
-                    onClick={stopSprint}
-                    className="px-3 py-2 rounded-lg border border-red-200 text-red-700 w-full"
+                    onClick={pauseSprint}
+                    className="px-3 py-2 rounded-lg border text-gray-700 w-full"
                   >
-                    Stop
+                    Pause
                   </button>
-                </>
-              ) : (
-                <button
-                  onClick={() => {
-                    startSprint(firstIncompleteIndex, selectedTimer);
-                  }}
-                  className="px-3 py-2 rounded-lg border text-white w-full"
-                  style={{ backgroundColor: "var(--orange-500)" }}
-                >
-                  Start
-                </button>
-              )}
+                ) : (
+                  <button
+                    onClick={resumeSprint}
+                    className="px-3 py-2 rounded-lg border text-gray-700 w-full"
+                  >
+                    Resume
+                  </button>
+                ))}
             </div>
 
             {/* info section */}
@@ -609,6 +713,27 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             </div>
           </aside>
         </div>
+
+        <ConfirmCompleteModal
+          open={!!confirmTaskId}
+          taskTitle={steps.find((s) => s.id === confirmTaskId)?.title}
+          onCancel={() => setConfirmTaskId(null)}
+          onConfirm={() => {
+            const id = confirmTaskId;
+            setConfirmTaskId(null);
+            if (!id) return;
+            // optimistic mark-complete + rewards
+            setSteps((prev) =>
+              prev.map((s) => (s.id === id ? { ...s, isCompleted: true } : s))
+            );
+            setStreakCount((c) => c + 1);
+            setBadgeProgress((p) => ({
+              ...p,
+              current: Math.min(p.goal, p.current + 1),
+            }));
+            window.nudges?.recordTaskCompleted?.();
+          }}
+        />
       </div>
     );
   }
@@ -811,6 +936,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                   Math.min(1, Number(step._meta?.confidence ?? 0.7))
                 );
                 const isOpen = !!openDetails[step.id];
+
                 return (
                   <div
                     key={step.id}
@@ -833,15 +959,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                           {formatMinutes(est)}
                         </span>
                         <button
-                          onClick={() =>
-                            setSteps((prev) =>
-                              prev.map((s) =>
-                                s.id === step.id
-                                  ? { ...s, isCompleted: !s.isCompleted }
-                                  : s
-                              )
-                            )
-                          }
+                          onClick={() => setConfirmTaskId(step.id)}
                           className={classNames(
                             "text-xs px-2 py-1 rounded-full border transition-colors",
                             step.isCompleted
@@ -904,16 +1022,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                             <Edit3 className="h-3.5 w-3.5" /> Edit
                           </span>
                         </button>
-                        {/* {index > 0 && (
-                          <button
-                            onClick={() => handleMergeSteps(step.id)}
-                            className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:text-blue-600 hover:border-blue-200"
-                          >
-                            <span className="inline-flex items-center gap-1">
-                              <LinkIcon className="h-3.5 w-3.5" /> Merge
-                            </span>
-                          </button>
-                        )} */}
                         <button
                           onClick={() => handleDeleteStep(step.id)}
                           className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200"
@@ -924,7 +1032,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                         </button>
                       </div>
                       <button
-                        onClick={() => toggleDetails(step.id)}
+                        onClick={() => setOpenDetails(step.id)}
                         className="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50"
                       >
                         {isOpen ? "Hide details" : "Details"}
@@ -988,44 +1096,31 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             </div>
 
             <button
+              onClick={() => setOpen(true)}
+              className={classNames(
+                "inline-flex items-center space-x-3 px-6 py-3 rounded-xl font-semibold text-white hover:shadow"
+              )}
+              style={{ backgroundColor: "var(--orange-500)" }}
+            >
+              <Play className="h-5 w-5" />
+              <span>Start {selectedTimer} Minute Sprint</span>
+            </button>
+
+            <button
               onClick={handleAddStep}
-              className="w-full border-2 border-dashed border-gray-200 rounded-xl p-6 hover:border-orange-300 hover:bg-orange-50 transition-all duration-200 flex items-center justify-center space-x-2 text-gray-500 hover:text-orange-600"
+              className="mt-6 w-full border-2 border-dashed border-gray-200 rounded-xl p-6 hover:border-orange-300 hover:bg-orange-50 transition-all duration-200 flex items-center justify-center space-x-2 text-gray-500 hover:text-orange-600"
             >
               <Plus className="h-5 w-5" />
               <span>Add New Step</span>
             </button>
 
-            <div className="mt-8 flex items-center justify-between">
-              <button
-                type="button"
-                className="text-gray-600"
-                onClick={() => setCurrentStep(2)}
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                onClick={handleStartSprint}
-                disabled={isActive}
-                className={classNames(
-                  "inline-flex items-center space-x-3 px-6 py-3 rounded-xl font-semibold text-white",
-                  isActive ? "bg-gray-400 cursor-not-allowed" : "hover:shadow"
-                )}
-                style={{
-                  backgroundColor: isActive ? undefined : "var(--orange-500)",
-                }}
-              >
-                <Play className="h-5 w-5" />
-                <span>Start {selectedTimer} Minute Sprint</span>
-              </button>
-              <AiBuddyModeModal
-                open={open}
-                onClose={() => setOpen(false)}
-                value={aiMode}
-                setValue={setAiMode}
-                onConfirm={handleConfirm}
-              />
-            </div>
+            <AiBuddyModeModal
+              open={open}
+              onClose={() => setOpen(false)}
+              value={aiMode}
+              setValue={setAiMode}
+              onConfirm={handleConfirm}
+            />
           </div>
         )}
       </div>
