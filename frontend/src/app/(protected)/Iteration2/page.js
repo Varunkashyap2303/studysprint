@@ -50,7 +50,7 @@ export default function Home() {
                 size="lg"
                 className="bg-orange-400 hover:bg-orange-450 text-white px-8 py-4 text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200"
               >
-                <Link href="/StudySprint">Start a Study Sprint</Link>
+                <Link href="/Iteration2/StudySprint">Start a Study Sprint</Link>
               </Button>
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function Home() {
                 </CardContent>
               </Card>
             </Link>
-            <Link href="/StudySprint">
+            <Link href="/Iteration2/StudySprint">
               <Card className="group hover:shadow-xl transition-all duration-300 hover:-translate-y-2 border-none shadow-lg">
                 <CardContent className="p-8 text-center relative">
                   <div className="w-16 h-16 mx-auto mb-6 bg-green-100 rounded-2xl flex items-center justify-center transition-transform duration-200">
