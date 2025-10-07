@@ -301,7 +301,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     window.nudges?.setActiveTask?.(steps[safeIndex]?.id || "focus-task");
   };
 
-  // Pause / Resume only (no Start/Stop buttons in UI)
+  // Pause / Resume only
   const pauseSprint = () => {
     if (isActive && !isPaused) {
       setIsPaused(true);
@@ -441,30 +441,16 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
     return (
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
+        className="fixed inset-0 flex items-center justify-center"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="complete-title"
       >
-        <div className="bg-white rounded-3xl shadow-xl w-full max-w-md p-6 relative overflow-hidden">
-          {/* soft background accents */}
-          <div
-            className="absolute -top-16 -right-16 w-40 h-40 rounded-full"
-            style={{
-              background:
-                "radial-gradient(120px 120px at center, #ffe9d6, transparent)",
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="absolute -bottom-14 -left-14 w-48 h-48 rounded-full"
-            style={{
-              background:
-                "radial-gradient(140px 140px at center, #e8f7ff, transparent)",
-            }}
-            aria-hidden="true"
-          />
-
+        <div
+          className="absolute inset-0 bg-black/40"
+          onClick={onCancel}
+          aria-hidden="true"
+        />
+        <div className="relative bg-white rounded-3xl shadow-xl w-full max-w-md p-6 overflow-hidden pointer-events-auto">
           {/* accessible title */}
           <h3 id="complete-title" className="sr-only">
             Mark as complete
@@ -517,7 +503,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     return (
       <div className="min-h-screen bg-gray-50">
         {/* Top bar with timer & back */}
-        <div className="sticky top-0 z-30 backdrop-blur">
+        <div className="sticky top-0 z-20 backdrop-blur">
           <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
             <button
               className="text-gray-600 pt-4"
@@ -614,13 +600,13 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           </main>
 
           {/* Right: Vertical draining timer */}
-          <aside className="col-span-12 md:col-span-2">
+          <aside className="col-span-12 md:col-span-2 z-50">
             <div className="w-full text-sm text-gray-500 mb-2 text-center">
               Time Remaining
             </div>
 
             <div
-              className="text-2xl font-semibold tabular-nums mb-4 text-right"
+              className="text-2xl font-semibold tabular-nums mb-4 text-center"
               aria-live="polite"
               aria-atomic="true"
             >
@@ -628,7 +614,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             </div>
 
             <div
-              className="relative h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden"
+              className={`relative h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden ${
+                open ? "pointer-events-auto" : "pointer-events-none"
+              }`}
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
@@ -671,19 +659,21 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             </div>
 
             {/* Nudge agent */}
-            <div className="fixed bottom-6 right-6 z-50">
-              <NudgeAgent
-                initialMode={aiMode}
-                initialBodyDoubling={true}
-                showControls={false}
-                position="center"
-              />
+            <div className="fixed bottom-2 right-6 pointer-events-none">
+              <div className="pointer-events-auto">
+                <NudgeAgent
+                  initialMode={aiMode}
+                  initialBodyDoubling={true}
+                  showControls={false}
+                  position="left"
+                />
+              </div>
             </div>
 
             {/* controls: ONLY Pause / Resume */}
             <div className="mt-6 flex flex-col items-center gap-3">
-              {isActive &&
-                (!isPaused ? (
+              {isActive ? (
+                !isPaused ? (
                   <button
                     onClick={pauseSprint}
                     className="px-3 py-2 rounded-lg border text-gray-700 w-full"
@@ -697,7 +687,20 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                   >
                     Resume
                   </button>
-                ))}
+                )
+              ) : (
+                finished && (
+                  <button
+                    onClick={() =>
+                      startSprint(firstIncompleteIndex, selectedTimer)
+                    }
+                    className="px-3 py-2 rounded-lg border text-white w-full"
+                    style={{ backgroundColor: "var(--orange-500)" }}
+                  >
+                    Start Again
+                  </button>
+                )
+              )}
             </div>
 
             {/* info section */}
