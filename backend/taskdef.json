@@ -1,0 +1,32 @@
+{
+    "executionRoleArn":  "arn:aws:iam::953331331194:role/cognitive-load-balancer-execution-role",
+    "networkMode":  "awsvpc",
+    "cpu":  "256",
+    "requiresCompatibilities":  [
+                                    "FARGATE"
+                                ],
+    "containerDefinitions":  [
+                                 {
+                                     "portMappings":  [
+                                                          {
+                                                              "protocol":  "tcp",
+                                                              "containerPort":  8080
+                                                          }
+                                                      ],
+                                     "logConfiguration":  {
+                                                              "logDriver":  "awslogs",
+                                                              "options":  {
+                                                                              "awslogs-region":  "ap-southeast-2",
+                                                                              "awslogs-stream-prefix":  "ecs",
+                                                                              "awslogs-group":  "/ecs/cognitive-load-balancer"
+                                                                          }
+                                                          },
+                                     "name":  "cognitive-load-balancer",
+                                     "essential":  true,
+                                     "image":  "953331331194.dkr.ecr.ap-southeast-2.amazonaws.com/cognitive-load-balancer:latest"
+                                 }
+                             ],
+    "family":  "cognitive-load-balancer",
+    "taskRoleArn":  "arn:aws:iam::953331331194:role/cognitive-load-balancer-task-role",
+    "memory":  "512"
+}
