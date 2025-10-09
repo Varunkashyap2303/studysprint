@@ -1,3 +1,4 @@
+import "server-only";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
