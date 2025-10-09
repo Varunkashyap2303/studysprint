@@ -1,5 +1,6 @@
 "use client";
 import { ArrowLeft, Monitor, Minimize2 } from "lucide-react";
+import { useRef, useEffect } from "react";
 
 // tiny util just like in page.js
 const classNames = (...c) => c.filter(Boolean).join(" ");
@@ -8,7 +9,6 @@ export default function MinimalModeView({
   // callbacks
   onBack,
   setFocusMode,
-
   // state-like props
   focusMode = "normal", // 'normal' | 'minimal'
   elapsedProgress = 0, // number 0-100
@@ -20,18 +20,18 @@ export default function MinimalModeView({
   const done = Math.max(0, Math.round(Number(elapsedProgress) || 0));
   const remaining = Math.max(0, tasks.length - completedTasks);
 
+  const switchedRef = useRef(false);
+  useEffect(() => {
+    if (!switchedRef.current && done >= 100) {
+      switchedRef.current = true;
+      setFocusMode?.("normal");
+    }
+  }, [done, setFocusMode]);
+
   return (
     <div className="h-screen bg-white flex flex-col study-workspace-container">
       {/* Header with Back + Mode Switcher */}
-      <div className="flex items-center justify-between px-8 py-6 border-b border-gray-50">
-        <button
-          onClick={onBack}
-          className="flex items-center text-gray-400 hover:text-gray-600 transition-colors duration-200"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          <span className="text-sm">Back</span>
-        </button>
-
+      <div className="flex items-center justify-end px-8 py-6 border-b border-gray-50">
         {/* Mode Switcher (keeps your two-button style, with page.js-like classes) */}
         <div className="flex items-center space-x-4">
           <span className="text-xs text-gray-400 font-medium">
@@ -67,7 +67,7 @@ export default function MinimalModeView({
       </div>
 
       {/* Two-Column Layout */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden pr-8">
         {/* Left: Progress & Current Task */}
         <div className="w-96 flex flex-col justify-center items-center px-8 py-12 bg-gray-50/30">
           <div className="text-center space-y-12 max-w-sm">

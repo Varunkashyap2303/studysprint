@@ -586,16 +586,20 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
             body: JSON.stringify(payload),
           });
 
-          console.log("[metrics] status", res.status);
-          const bodyText = await res.text();
-          console.log("[metrics][response]", res.status, bodyText);
+          const text = await res.text();
+          console.log("[metrics][response]", res.status, text);
+
+          // parse and check score
+          try {
+            const data = JSON.parse(text);
+            if (typeof data?.policy_score === "number") {
+              maybePromptFocus(data.policy_score);
+            }
+          } catch {
+            // response wasn't JSON; ignore
+          }
         } catch (e) {
-          console.log(
-            "[metrics] fetch error name:",
-            e.name,
-            "message:",
-            e.message
-          );
+          console.warn("[metrics] network error", e);
         }
       }
 
@@ -628,7 +632,31 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       delete window.__onEngagementLiteReady;
     };
   }, []);
+  /** ---------------- Focus pop-up ---------------- */
+  const POLICY_THRESHOLD = 0.4;
+  const PROMPT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
+  const lastPromptAtRef = useRef(0);
+  const hasPromptedThisSessionRef = useRef(false);
+
+  function maybePromptFocus(policyScore) {
+    const now = Date.now();
+    if (hasPromptedThisSessionRef.current) return;
+    // only once per session
+    if (now - lastPromptAtRef.current < PROMPT_COOLDOWN_MS) return; // cooldown
+    if (policyScore <= POLICY_THRESHOLD) return;
+
+    lastPromptAtRef.current = now;
+
+    const msg =
+      "Looks like you’re getting distracted. Go to Focus Mode to stay on task?";
+    const go = window.confirm(msg); // simple built-in dialog
+
+    if (go) {
+      hasPromptedThisSessionRef.current = true;
+      setFocusMode("minimal"); // ✅ your current way to show MinimalModeView
+    }
+  }
   /** ---------------- Render: SETUP vs RUN ---------------- */
   if (mode === "run") {
     const total = Math.max(1, durationMin * 60);
@@ -638,22 +666,36 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
     // Toggle component
     const ModeSwitcher = () => (
-      <div className="flex items-center space-x-3">
-        <span className="text-xs text-gray-400 font-medium">Minimal Mode</span>
-        <button
-          onClick={() =>
-            setFocusMode((prev) => (prev === "normal" ? "minimal" : "normal"))
-          }
-          className={`w-12 h-6 flex items-center rounded-full transition-colors duration-300 ${
-            focusMode === "minimal" ? "bg-orange-500" : "bg-gray-300"
-          }`}
-        >
-          <div
-            className={`w-5 h-5 bg-white rounded-full shadow transform transition-transform duration-300 ${
-              focusMode === "minimal" ? "translate-x-6" : "translate-x-1"
-            }`}
-          />
-        </button>
+      <div className="flex items-center space-x-4">
+        <span className="text-xs text-gray-400 font-medium">
+          Press M to toggle
+        </span>
+        <div className="flex items-center bg-gray-50 rounded-full p-1 focus-mode-switcher">
+          <button
+            onClick={() => setFocusMode?.("normal")}
+            className={classNames(
+              "flex items-center px-4 py-2 rounded-full text-sm font-medium focus-mode-button transition-all duration-300",
+              focusMode === "normal"
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-500 hover:text-gray-700"
+            )}
+          >
+            <Monitor className="h-3.5 w-3.5 mr-2" />
+            Normal Focus
+          </button>
+          <button
+            onClick={() => setFocusMode?.("minimal")}
+            className={classNames(
+              "flex items-center px-4 py-2 rounded-full text-sm font-medium focus-mode-button transition-all duration-300",
+              focusMode === "minimal"
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-500 hover:text-gray-700"
+            )}
+          >
+            <Minimize2 className="h-3.5 w-3.5 mr-2" />
+            Minimal Focus
+          </button>
+        </div>
       </div>
     );
 
@@ -680,10 +722,9 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           strategy="afterInteractive"
           onLoad={() => window.__onEngagementLiteReady?.()}
         />
-        {/* <Script>EngagementLite.start()</Script> */}
         <div className="min-h-screen bg-gray-50">
           {/* Top bar with timer & back */}
-          <div className="sticky top-0 z-20 backdrop-blur">
+          <div className="top-0 z-20 backdrop-blur">
             <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
               <button
                 className="text-gray-600 pt-4"
@@ -696,7 +737,6 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                 ← Back to Setup
               </button>
               <ModeSwitcher />
-              <div className="w-20" />
             </div>
           </div>
 
