@@ -3,21 +3,27 @@ import Lottie from "lottie-react";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import {
   Target,
+  NotepadText,
   Edit3,
   Trash2,
   Plus,
   Timer,
   Play,
-  Award,
   ArrowRight,
   Loader2,
+  ArrowLeft,
+  Monitor,
+  Minimize2,
 } from "lucide-react";
 import { DropzoneSection } from "@/components/ui/file-upload/Dropzone";
 import Seedling from "@/components/mascot/SprintMascot";
 import PDFPaneIframe from "@/components/features/pdf-reader/PDFPanelClient";
 import NudgeAgent from "@/lib/Nudge/nudgeAgent";
 import AiBuddyModeModal from "@/components/features/ai-buddy/ModeSelector";
-// import cat from "../public/cheerupAnimation/LoaderCat.json";
+import MinimalModeView from "@/components/features/study-sprint/MinimalMode";
+import Script from "next/script";
+
+const API_URL = "/api/score";
 const classNames = (...c) => c.filter(Boolean).join(" ");
 const clamp2 = {
   display: "-webkit-box",
@@ -153,6 +159,33 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   const [pdfUrl, setPdfUrl] = useState(null);
   const [open, setOpen] = useState(false);
   const [aiMode, setAiMode] = useState("ENCOURAGING");
+  const [focusMode, setFocusMode] = useState("normal"); // 'normal' | 'minimal'
+
+  // --- Anonymous user hash (localStorage) + SHA-256 ---
+  const userHashRef = useRef(null);
+
+  async function getOrCreateAnonId() {
+    const KEY = "anon_id_v1";
+    let id = localStorage.getItem(KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(KEY, id);
+    }
+    return id;
+  }
+  async function sha256Hex(input) {
+    const buf = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(input)
+    );
+    return [...new Uint8Array(buf)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  async function getUserHash() {
+    const anon = await getOrCreateAnonId();
+    return sha256Hex("prod-v1" + anon);
+  }
 
   // === Start flow: choose AI mode → run, and start immediately
   const handleConfirm = (chosenMode) => {
@@ -349,7 +382,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               <div className="flex items-center space-x-3">
                 <span
                   className={classNames(
-                    "flex items-center justify-center w-8 h-8 rounded-full border text-sm",
+                    "flex items-center justify-center w-10 h-10 rounded-full border text-lg",
                     done
                       ? "bg-green-50 text-green-700 border-green-300"
                       : active
@@ -494,250 +527,441 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     );
   };
 
+  //engagement collector
+  const metricsTimerRef = useRef(null);
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    // ensure script is ready window.EngagementLite
+    function startIfReady() {
+      if (startedRef.current) return;
+      if (!window || !window.EngagementLite) {
+        console.log("Not ready");
+        return;
+      }
+
+      (async () => {
+        userHashRef.current = await getUserHash();
+      })();
+
+      window.EngagementLite.start();
+      startedRef.current = true;
+
+      function buildPayload() {
+        const f = window.EngagementLite.getFeatures();
+        return {
+          user_id_hash: userHashRef.current || "unknown",
+          timestamp: Date.now(),
+          features: {
+            inactivity_ms: Math.round(f.inactivity_ms),
+            key_iei_std: f.key_iei_std,
+            mouse_jitter: f.mouse_jitter,
+            scroll_direction_flips: Math.round(f.scroll_direction_flips),
+            scroll_var: f.scroll_var,
+            tab_switches: Math.round(f.tab_switches),
+          },
+        };
+      }
+
+      async function postOnce() {
+        const payload = buildPayload();
+
+        console.groupCollapsed(
+          `[metrics -> POST] ${new Date().toLocaleTimeString()}`
+        );
+        console.table(payload.features);
+        console.log(
+          "user_id_hash:",
+          payload.user_id_hash,
+          "timestamp:",
+          payload.timestamp
+        );
+        console.groupEnd();
+
+        console.log("[metrics] POST", API_URL, payload);
+        try {
+          const res = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          const text = await res.text();
+          console.log("[metrics][response]", res.status, text);
+
+          // parse and check score
+          try {
+            const data = JSON.parse(text);
+            if (typeof data?.policy_score === "number") {
+              maybePromptFocus(data.policy_score);
+            }
+          } catch {
+            // response wasn't JSON; ignore
+          }
+        } catch (e) {
+          console.warn("[metrics] network error", e);
+        }
+      }
+
+      postOnce();
+      metricsTimerRef.current = setInterval(postOnce, 30_000);
+
+      const finalFlush = () => {
+        try {
+          const payload = buildPayload();
+          const blob = new Blob([JSON.stringify(payload)], {
+            type: "application/json",
+          });
+          navigator.sendBeacon(API_URL, blob);
+        } catch {}
+      };
+      window.addEventListener("pagehide", finalFlush, { once: true });
+      window.addEventListener("beforeunload", finalFlush, { once: true });
+    }
+
+    startIfReady();
+    window.__onEngagementLiteReady = startIfReady;
+
+    return () => {
+      if (metricsTimerRef.current) clearInterval(metricsTimerRef.current);
+      metricsTimerRef.current = null;
+      if (startedRef.current && window.EngagementLite) {
+        window.EngagementLite.stop();
+      }
+      startedRef.current = false;
+      delete window.__onEngagementLiteReady;
+    };
+  }, []);
+  /** ---------------- Focus pop-up ---------------- */
+  const POLICY_THRESHOLD = 0.4;
+  const PROMPT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+
+  const lastPromptAtRef = useRef(0);
+  const hasPromptedThisSessionRef = useRef(false);
+
+  function maybePromptFocus(policyScore) {
+    const now = Date.now();
+    if (hasPromptedThisSessionRef.current) return;
+    // only once per session
+    if (now - lastPromptAtRef.current < PROMPT_COOLDOWN_MS) return; // cooldown
+    if (policyScore <= POLICY_THRESHOLD) return;
+
+    lastPromptAtRef.current = now;
+
+    const msg =
+      "Looks like you’re getting distracted. Go to Focus Mode to stay on task?";
+    const go = window.confirm(msg); // simple built-in dialog
+
+    if (go) {
+      hasPromptedThisSessionRef.current = true;
+      setFocusMode("minimal"); // ✅ your current way to show MinimalModeView
+    }
+  }
   /** ---------------- Render: SETUP vs RUN ---------------- */
   if (mode === "run") {
     const total = Math.max(1, durationMin * 60);
     const done = Math.max(0, total - remainingSec);
     const donePct = Math.min(100, Math.round((done / total) * 100));
+    const onBack = () => setFocusMode("normal");
+
+    // Toggle component
+    const ModeSwitcher = () => (
+      <div className="flex items-center space-x-4">
+        <span className="text-xs text-gray-400 font-medium">
+          Press M to toggle
+        </span>
+        <div className="flex items-center bg-gray-50 rounded-full p-1 focus-mode-switcher">
+          <button
+            onClick={() => setFocusMode?.("normal")}
+            className={classNames(
+              "flex items-center px-4 py-2 rounded-full text-sm font-medium focus-mode-button transition-all duration-300",
+              focusMode === "normal"
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-500 hover:text-gray-700"
+            )}
+          >
+            <Monitor className="h-3.5 w-3.5 mr-2" />
+            Normal Focus
+          </button>
+          <button
+            onClick={() => setFocusMode?.("minimal")}
+            className={classNames(
+              "flex items-center px-4 py-2 rounded-full text-sm font-medium focus-mode-button transition-all duration-300",
+              focusMode === "minimal"
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-500 hover:text-gray-700"
+            )}
+          >
+            <Minimize2 className="h-3.5 w-3.5 mr-2" />
+            Minimal Focus
+          </button>
+        </div>
+      </div>
+    );
+
+    // Minimal mode UI
+    if (focusMode === "minimal") {
+      return (
+        <MinimalModeView
+          onBack={onBack}
+          setFocusMode={setFocusMode}
+          focusMode={focusMode}
+          elapsedProgress={donePct}
+          currentTask={currentStep}
+          completedTasks={confirmTaskId}
+          tasks={steps}
+          pdfUrl={pdfUrl}
+        />
+      );
+    }
 
     return (
-      <div className="min-h-screen bg-gray-50">
-        {/* Top bar with timer & back */}
-        <div className="sticky top-0 z-20 backdrop-blur">
-          <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-            <button
-              className="text-gray-600 pt-4"
-              onClick={() => {
-                // Leaving run mode; keep timer state as-is, or pause for safety
-                setMode("setup");
-                setIsPaused(true);
-              }}
-            >
-              ← Back to Setup
-            </button>
-            <div className="w-20" />
+      <>
+        <Script
+          src="/engagement/engagement.js"
+          strategy="afterInteractive"
+          onLoad={() => window.__onEngagementLiteReady?.()}
+        />
+        <div className="min-h-screen bg-gray-50">
+          {/* Top bar with timer & back */}
+          <div className="top-0 z-20 backdrop-blur">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+              <button
+                className="text-gray-600 pt-4"
+                onClick={() => {
+                  // Leaving run mode; keep timer state as-is, or pause for safety
+                  setMode("setup");
+                  setIsPaused(true);
+                }}
+              >
+                ← Back to Setup
+              </button>
+              <ModeSwitcher />
+            </div>
           </div>
-        </div>
 
-        <div className="max-w-7xl mx-auto grid grid-cols-12 gap-6 p-4 md:p-6">
-          {/* Left: Task list */}
-          <aside className="col-span-12 md:col-span-3">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Study Tasks
-            </h2>
-            <div className="space-y-3">
-              {steps.map((t, i) => {
-                const active = expandedId === t.id;
-                return (
-                  <div
-                    key={t.id}
-                    className={classNames(
-                      "border rounded-2xl bg-white",
-                      active ? "border-gray-200 shadow-sm" : "border-gray-200"
-                    )}
-                  >
-                    <button
-                      onClick={() =>
-                        setExpandedId((prev) => (prev === t.id ? null : t.id))
-                      }
-                      className="w-full text-left p-4 flex items-center gap-3"
+          <div className="max-w-7xl mx-auto grid grid-cols-12 gap-6 p-4 md:p-6">
+            {/* Left: Task list */}
+            <aside className="col-span-12 md:col-span-3">
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">
+                Study Tasks
+              </h2>
+              <div className="space-y-3">
+                {steps.map((t, i) => {
+                  const active = expandedId === t.id;
+                  return (
+                    <div
+                      key={t.id}
+                      className={classNames(
+                        "border rounded-2xl bg-white",
+                        active ? "border-gray-200 shadow-sm" : "border-gray-200"
+                      )}
                     >
-                      <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-sm font-semibold text-gray-700">
-                        {i + 1}
-                      </div>
-                      <div className="flex-1 font-medium text-gray-800 truncate">
-                        {t.title}
-                      </div>
-                      <span className="text-gray-400">
-                        {active ? "▾" : "▸"}
-                      </span>
-                    </button>
-                    {active && (
-                      <div className="px-4 pb-4 text-sm text-gray-700">
-                        {t.description && (
-                          <p className="mb-3 leading-relaxed">
-                            {t.description}
-                          </p>
-                        )}
-                        {Array.isArray(t._meta?.acceptance_criteria) &&
-                          t._meta.acceptance_criteria.length > 0 && (
-                            <>
-                              <div className="text-xs font-semibold text-gray-600 mb-1">
-                                Success Criteria:
-                              </div>
-                              <ul className="list-disc pl-5 space-y-1">
-                                {t._meta.acceptance_criteria.map((a, idx) => (
-                                  <li key={idx}>{a}</li>
-                                ))}
-                              </ul>
-                            </>
-                          )}
-                        <div className="mt-3 flex items-center gap-2">
-                          {t.isCompleted ? (
-                            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
-                              ✓ Done
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => setConfirmTaskId(t.id)}
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
-                            >
-                              Mark Done
-                            </button>
-                          )}
+                      <button
+                        onClick={() =>
+                          setExpandedId((prev) => (prev === t.id ? null : t.id))
+                        }
+                        className="w-full text-left p-4 flex items-center gap-3"
+                      >
+                        <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-sm font-semibold text-gray-700">
+                          {i + 1}
                         </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </aside>
+                        <div className="flex-1 font-medium text-gray-800 truncate">
+                          {t.title}
+                        </div>
+                        <span className="text-gray-400">
+                          {active ? "▾" : "▸"}
+                        </span>
+                      </button>
+                      {active && (
+                        <div className="px-4 pb-4 text-sm text-gray-700">
+                          {t.description && (
+                            <p className="mb-3 leading-relaxed">
+                              {t.description}
+                            </p>
+                          )}
+                          {Array.isArray(t._meta?.acceptance_criteria) &&
+                            t._meta.acceptance_criteria.length > 0 && (
+                              <>
+                                <div className="text-xs font-semibold text-gray-600 mb-1">
+                                  Success Criteria:
+                                </div>
+                                <ul className="list-disc pl-5 space-y-1">
+                                  {t._meta.acceptance_criteria.map((a, idx) => (
+                                    <li key={idx}>{a}</li>
+                                  ))}
+                                </ul>
+                              </>
+                            )}
+                          <div className="mt-3 flex items-center gap-2">
+                            {t.isCompleted ? (
+                              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+                                ✓ Done
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmTaskId(t.id)}
+                                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-gray-700"
+                              >
+                                Mark Done
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </aside>
 
-          {/* Center: Document/Focus area */}
-          <main className="col-span-12 md:col-span-7">
-            <PDFPaneIframe url={pdfUrl} />
-          </main>
+            {/* Center: Document/Focus area */}
+            <main className="col-span-12 md:col-span-7">
+              <PDFPaneIframe url={pdfUrl} />
+            </main>
 
-          {/* Right: Vertical draining timer */}
-          <aside className="col-span-12 md:col-span-2 z-50">
-            <div className="w-full text-sm text-gray-500 mb-2 text-center">
-              Time Remaining
-            </div>
-
-            <div
-              className="text-2xl font-semibold tabular-nums mb-4 text-center"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              {formatClock(remainingSec)}
-            </div>
-
-            <div
-              className={`relative h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden ${
-                open ? "pointer-events-auto" : "pointer-events-none"
-              }`}
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={donePct}
-              aria-label="Session progress"
-            >
-              <div className="h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden flex flex-col">
-                <div
-                  style={{ height: `${donePct}%` }}
-                  className="bg-gray-300/70 transition-[height] duration-300 will-change-[height]"
-                />
-                <div
-                  style={{ height: `${100 - donePct}%` }}
-                  className="bg-blue-500 transition-[height] duration-300 will-change-[height]"
-                />
+            {/* Right: Vertical draining timer */}
+            <aside className="col-span-12 md:col-span-2 z-50">
+              <div className="w-full text-sm text-gray-500 mb-2 text-center">
+                Time Remaining
               </div>
 
-              {/* Badge progress */}
-              <div className="mt-4">
-                <div className="text-sm text-gray-600 mb-1">Badge Progress</div>
-                <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+              <div
+                className="text-2xl font-semibold tabular-nums mb-4 text-center"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                {formatClock(remainingSec)}
+              </div>
+
+              <div
+                className={`relative h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden ${
+                  open ? "pointer-events-auto" : "pointer-events-none"
+                }`}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={donePct}
+                aria-label="Session progress"
+              >
+                <div className="h-[360px] w-16 rounded-2xl border border-gray-200 bg-gray-100 mx-auto overflow-hidden flex flex-col">
                   <div
-                    className="h-2 bg-amber-500 transition-all duration-300"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (badgeProgress.current /
-                            Math.max(1, badgeProgress.goal)) *
-                            100
-                        )
-                      )}%`,
-                    }}
+                    style={{ height: `${donePct}%` }}
+                    className="bg-gray-300/70 transition-[height] duration-300 will-change-[height]"
+                  />
+                  <div
+                    style={{ height: `${100 - donePct}%` }}
+                    className="bg-blue-500 transition-[height] duration-300 will-change-[height]"
                   />
                 </div>
-                <div className="text-xs text-gray-500 mt-1">
-                  {badgeProgress.current}/{badgeProgress.goal} tasks
+
+                {/* Badge progress */}
+                <div className="mt-4">
+                  <div className="text-sm text-gray-600 mb-1">
+                    Badge Progress
+                  </div>
+                  <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div
+                      className="h-2 bg-amber-500 transition-all duration-300"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (badgeProgress.current /
+                              Math.max(1, badgeProgress.goal)) *
+                              100
+                          )
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">
+                    {badgeProgress.current}/{badgeProgress.goal} tasks
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Nudge agent */}
-            <div className="fixed bottom-2 right-6 pointer-events-none">
-              <div className="pointer-events-auto">
-                <NudgeAgent
-                  initialMode={aiMode}
-                  initialBodyDoubling={true}
-                  showControls={false}
-                  position="left"
-                />
+              {/* Nudge agent */}
+              <div className="fixed bottom-2 right-6 pointer-events-none">
+                <div className="pointer-events-auto">
+                  <NudgeAgent
+                    initialMode={aiMode}
+                    initialBodyDoubling={true}
+                    showControls={false}
+                    position="left"
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* controls: ONLY Pause / Resume */}
-            <div className="mt-6 flex flex-col items-center gap-3">
-              {isActive ? (
-                !isPaused ? (
-                  <button
-                    onClick={pauseSprint}
-                    className="px-3 py-2 rounded-lg border text-gray-700 w-full"
-                  >
-                    Pause
-                  </button>
+              {/* controls: ONLY Pause / Resume */}
+              <div className="mt-6 flex flex-col items-center gap-3">
+                {isActive ? (
+                  !isPaused ? (
+                    <button
+                      onClick={pauseSprint}
+                      className="px-3 py-2 rounded-lg border text-gray-700 w-full"
+                    >
+                      Pause
+                    </button>
+                  ) : (
+                    <button
+                      onClick={resumeSprint}
+                      className="px-3 py-2 rounded-lg border text-gray-700 w-full"
+                    >
+                      Resume
+                    </button>
+                  )
                 ) : (
-                  <button
-                    onClick={resumeSprint}
-                    className="px-3 py-2 rounded-lg border text-gray-700 w-full"
-                  >
-                    Resume
-                  </button>
-                )
-              ) : (
-                finished && (
-                  <button
-                    onClick={() =>
-                      startSprint(firstIncompleteIndex, selectedTimer)
-                    }
-                    className="px-3 py-2 rounded-lg border text-white w-full"
-                    style={{ backgroundColor: "var(--orange-500)" }}
-                  >
-                    Start Again
-                  </button>
-                )
-              )}
-            </div>
+                  finished && (
+                    <button
+                      onClick={() =>
+                        startSprint(firstIncompleteIndex, selectedTimer)
+                      }
+                      className="px-3 py-2 rounded-lg border text-white w-full"
+                      style={{ backgroundColor: "var(--orange-500)" }}
+                    >
+                      Start Again
+                    </button>
+                  )
+                )}
+              </div>
 
-            {/* info section */}
-            <div className="mt-8 text-sm text-gray-500 space-y-1">
-              <div className="flex justify-between">
-                <span>Session Progress</span>
-                <span>{donePct}%</span>
+              {/* info section */}
+              <div className="mt-8 text-sm text-gray-500 space-y-1">
+                <div className="flex justify-between">
+                  <span>Session Progress</span>
+                  <span>{donePct}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Tasks Completed</span>
+                  <span>{steps.filter((s) => s.isCompleted).length}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span>Tasks Completed</span>
-                <span>{steps.filter((s) => s.isCompleted).length}</span>
-              </div>
-            </div>
-          </aside>
+            </aside>
+          </div>
+
+          <ConfirmCompleteModal
+            open={!!confirmTaskId}
+            taskTitle={steps.find((s) => s.id === confirmTaskId)?.title}
+            onCancel={() => setConfirmTaskId(null)}
+            onConfirm={() => {
+              const id = confirmTaskId;
+              setConfirmTaskId(null);
+              if (!id) return;
+              // optimistic mark-complete + rewards
+              setSteps((prev) =>
+                prev.map((s) => (s.id === id ? { ...s, isCompleted: true } : s))
+              );
+              setStreakCount((c) => c + 1);
+              setBadgeProgress((p) => ({
+                ...p,
+                current: Math.min(p.goal, p.current + 1),
+              }));
+              window.nudges?.recordTaskCompleted?.();
+            }}
+          />
         </div>
-
-        <ConfirmCompleteModal
-          open={!!confirmTaskId}
-          taskTitle={steps.find((s) => s.id === confirmTaskId)?.title}
-          onCancel={() => setConfirmTaskId(null)}
-          onConfirm={() => {
-            const id = confirmTaskId;
-            setConfirmTaskId(null);
-            if (!id) return;
-            // optimistic mark-complete + rewards
-            setSteps((prev) =>
-              prev.map((s) => (s.id === id ? { ...s, isCompleted: true } : s))
-            );
-            setStreakCount((c) => c + 1);
-            setBadgeProgress((p) => ({
-              ...p,
-              current: Math.min(p.goal, p.current + 1),
-            }));
-            window.nudges?.recordTaskCompleted?.();
-          }}
-        />
-      </div>
+      </>
     );
   }
 
@@ -745,15 +969,15 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
   return (
     <div className="min-h-screen bg-gray-50 pb-28">
       {/* Header */}
-      <div className="relative py-10 px-4 bg-white border-b">
+      <div className="relative pt-4 px-4 bg-white border-b">
         <div className="relative max-w-5xl mx-auto">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white shadow border border-gray-100">
-              <Target
-                className="h-6 w-6"
-                style={{ color: "var(--orange-500)" }}
-              />
-            </div>
+          <div className="flex items-center gap-3 mx-4 mb-4">
+            {/* <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white shadow border border-gray-100"> */}
+            <NotepadText
+              className="h-10 w-10 "
+              style={{ color: "var(--orange-400)" }}
+            />
+            {/* </div> */}
             <div>
               <h1 className="text-2xl md:text-3xl font-semibold text-gray-900">
                 Study Sprint Setup
@@ -771,8 +995,13 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
       <div className="max-w-5xl mx-auto p-4 md:p-8">
         {/* STEP 1 — Upload File */}
         {currentStep === 1 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-            <DropzoneSection onUploaded={handleUploaded} />
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 md:p-12">
+            <div className="flex justify-center">
+              <div className="w-full max-w-3xl mx-auto">
+                <DropzoneSection onUploaded={handleUploaded} />
+              </div>
+            </div>
+
             <div className="mt-3 text-sm">
               {loading && (
                 <div className="flex items-center text-gray-600">
@@ -788,15 +1017,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               )}
             </div>
 
-            <div className="mt-8 flex items-center justify-between">
-              <button
-                type="button"
-                className="text-gray-500 text-sm"
-                onClick={() => setCurrentStep(1)}
-                disabled
-              >
-                ← Back
-              </button>
+            <div className="mt-8 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setCurrentStep(2)}
@@ -812,7 +1033,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
         {/* STEP 2 — Choose Time */}
         {currentStep === 2 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 md:p-12">
             <div className="text-center mb-8">
               <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 mb-2">
                 Select Sprint Duration
@@ -904,7 +1125,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
         {/* STEP 3 — Prepare Tasks */}
         {currentStep === 3 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 md:p-12">
             <div className="flex items-center justify-between mb-8">
               <div>
                 <h2 className="text-2xl font-semibold text-gray-900 mb-2">
@@ -915,19 +1136,17 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
                   maximize your focus session.
                 </p>
               </div>
-              <div className="flex items-center space-x-3 bg-green-50 px-4 py-2 rounded-xl">
-                <Award className="h-5 w-5 text-green-600" />
-                <div className="text-center">
-                  <div className="font-semibold text-green-800">
-                    {streakCount}
-                  </div>
-                  <div className="text-xs text-green-600">Day Streak</div>
-                </div>
-              </div>
+              <button
+                onClick={handleAddStep}
+                className="flex items-center gap-2 border-2 border-dashed border-gray-200 rounded-xl px-5 py-3 ml-2 hover:border-orange-300 hover:bg-orange-50 transition-all duration-200 text-gray-500 hover:text-orange-600"
+              >
+                <Plus className="h-5 w-5" />
+                <span className="hidden md:inline">Add New Step</span>
+              </button>
             </div>
 
             {/* Tasks grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
               {steps.map((step, index) => {
                 const est = step._meta?.estimated_minutes ?? 0;
                 const cat = step._meta?.category ?? null;
@@ -1098,32 +1317,35 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
               })}
             </div>
 
-            <button
-              onClick={() => setOpen(true)}
-              className={classNames(
-                "inline-flex items-center space-x-3 px-6 py-3 rounded-xl font-semibold text-white hover:shadow"
-              )}
-              style={{ backgroundColor: "var(--orange-500)" }}
-            >
-              <Play className="h-5 w-5" />
-              <span>Start {selectedTimer} Minute Sprint</span>
-            </button>
+            <div className="flex gap-4 justify-between items-center">
+              <button
+                type="button"
+                className="text-gray-600"
+                onClick={() => setCurrentStep(2)}
+              >
+                ← Back
+              </button>
+              <button
+                onClick={() => setOpen(true)}
+                className={classNames(
+                  "inline-flex items-center md:space-x-3 px-6 py-3 rounded-xl font-semibold text-white hover:shadow"
+                )}
+                style={{ backgroundColor: "var(--orange-500)" }}
+              >
+                <Play className="h-5 w-5" />
+                <span className="hidden md:inline">
+                  Start {selectedTimer} Minute Sprint
+                </span>
+              </button>
 
-            <button
-              onClick={handleAddStep}
-              className="mt-6 w-full border-2 border-dashed border-gray-200 rounded-xl p-6 hover:border-orange-300 hover:bg-orange-50 transition-all duration-200 flex items-center justify-center space-x-2 text-gray-500 hover:text-orange-600"
-            >
-              <Plus className="h-5 w-5" />
-              <span>Add New Step</span>
-            </button>
-
-            <AiBuddyModeModal
-              open={open}
-              onClose={() => setOpen(false)}
-              value={aiMode}
-              setValue={setAiMode}
-              onConfirm={handleConfirm}
-            />
+              <AiBuddyModeModal
+                open={open}
+                onClose={() => setOpen(false)}
+                value={aiMode}
+                setValue={setAiMode}
+                onConfirm={handleConfirm}
+              />
+            </div>
           </div>
         )}
       </div>
