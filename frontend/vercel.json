@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "api/**/*.js": {
+      "includeFiles": "node_modules/{pdf-parse,pdfjs-dist}/**"
+    },
+    "app/api/**/route.js": {
+      "includeFiles": "node_modules/{pdf-parse,pdfjs-dist}/**"
+    },
+    "app/api/**/route.ts": {
+      "includeFiles": "node_modules/{pdf-parse,pdfjs-dist}/**"
+    }
+  }
+}
