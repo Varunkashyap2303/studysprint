@@ -7,6 +7,9 @@ const REGION = process.env.AWS_REGION || process.env.AWS_S3_REGION;
 const BUCKET = process.env.S3_BUCKET || process.env.S3_BUCKET_NAME;
 
 const s3 = new S3Client({ region: REGION });
+// debug log
+console.log("[s3Text] process.versions", process.versions);
+console.log("[s3Text] NODE_ENV", process.env.NODE_ENV);
 
 // ----- load pdf-parse safely (no deep path) -----
 const requireCJS = createRequire(import.meta.url);
@@ -14,9 +17,19 @@ let pdfParse;
 try {
   // Prefer ESM default if available
   pdfParse = (await import("pdf-parse")).default;
-} catch (_) {
-  // Fallback to CJS require in serverless/webpacked environments
-  pdfParse = requireCJS("pdf-parse");
+  console.log("[s3Text] loaded pdf-parse via import");
+} catch (e1) {
+  console.error("[s3Text] import failed:", e1?.message);
+  try {
+    pdfParse = requireCJS("pdf-parse");
+    console.log("[s3Text] loaded pdf-parse via require");
+  } catch (e2) {
+    console.error("[s3Text] require failed:", e2?.message);
+    try {
+      console.error("[s3Text] resolve:", requireCJS.resolve("pdf-parse"));
+    } catch {}
+    throw new Error("can not find pdf-parse");
+  }
 }
 
 // ---------- helpers ----------
