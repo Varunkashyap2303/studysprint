@@ -633,7 +633,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     };
   }, []);
   /** ---------------- Focus pop-up ---------------- */
-  const POLICY_THRESHOLD = 0.4;
+  const POLICY_THRESHOLD = 0.6;
   const PROMPT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
   const lastPromptAtRef = useRef(0);
