@@ -1,11 +1,9 @@
 {
   "functions": {
     "src/app/**/route.js": {
-      "runtime": "nodejs22.x",
       "includeFiles": "node_modules/{pdf-parse,pdfjs-dist}/**"
     },
     "src/app/**/route.ts": {
-      "runtime": "nodejs22.x",
       "includeFiles": "node_modules/{pdf-parse,pdfjs-dist}/**"
     }
   }
