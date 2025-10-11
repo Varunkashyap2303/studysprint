@@ -41,8 +41,10 @@ ${chunk}
 
 Return JSON array with exactly 3 items.
 MCQ schema: {"type":"mcq","question":"...","choices":[{"label":"A","text":"...","correct":false},...],"answer_explanation":"..."}
-Short schema: {"type":"short","question":"...","answer":"...","answer_explanation":"..."}` }
+Short schema: {"type":"short","question":"...","answer":"...","answer_explanation":"..."}
+Return ONLY valid JSON. No backticks, no markdown, no commentary.` }
 ]);
+
 
 export const cardsSchema = z.array(
   z.object({
@@ -61,8 +63,10 @@ Text:
 ${chunk}
 
 Return JSON array with 3-5 cards.
-Card schema: {"front":"...","back":"...","hint":"(optional)","topic":"${topic}"}` }
+Card schema: {"front":"...","back":"...","hint":"(optional)","topic":"${topic}"}
+Return ONLY valid JSON. No backticks, no markdown, no commentary.` }
 ]);
+
 
 export const criticSchema = z.array(z.string());
 export const criticPrompt = (quizzesJson, cardsJson) => ([
@@ -75,18 +79,47 @@ ${quizzesJson.slice(0, 6000)}
 Flashcards:
 ${cardsJson.slice(0, 6000)}
 
-Return JSON array of strings (warnings/suggestions).` }
+Return JSON array of strings (warnings/suggestions).
+Return ONLY valid JSON. No backticks, no markdown, no commentary.` }
 ]);
 
+
+function messageToString(res) {
+  if (!res) return "";
+  // OpenAI ChatOpenAI returns an AIMessage with .content
+  const c = res.content;
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) {
+    // concatenate text parts
+    return c.map((p) => (typeof p?.text === "string" ? p.text : "")).join("");
+  }
+  // last resort
+  try { return String(c ?? ""); } catch { return ""; }
+}
+
+// strip ```json ... ``` or ``` ... ```
+function stripCodeFences(s) {
+  if (!s) return s;
+  let out = s.trim();
+  // ```json\n...\n```
+  out = out.replace(/^```(?:json)?\s*/i, "");
+  out = out.replace(/```$/i, "");
+  return out.trim();
+}
+
 export async function parseStructured(model, messages, schema) {
-  const parser = StructuredOutputParser.fromZodSchema(schema);
   const res = await model.invoke(messages);
-  const raw =
-    (Array.isArray(res.content) && res.content[0] && res.content[0].text) ||
-    (typeof res.content === "string" ? res.content : "");
+  let raw = messageToString(res);
+  let cleaned = stripCodeFences(raw);
+
+  // First, try plain JSON.parse -> Zod refine
   try {
-    return schema.parse(JSON.parse(raw));
-  } catch {
-    return parser.parse(res);
+    const parsed = JSON.parse(cleaned);
+    return schema.parse(parsed);
+  } catch (e) {
+    // fall back to StructuredOutputParser on STRING, not on AIMessage
+    const parser = StructuredOutputParser.fromZodSchema(schema);
+    // parser.parse expects a string that looks like JSON
+    return parser.parse(cleaned);
   }
 }
