@@ -6,21 +6,13 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
 
 function getEnv() {
-  const REGION =
-    process.env.AWS_S3_REGION ||
-    process.env.AWS_REGION;
+  const REGION = process.env.AWS_REGION;
 
-  const BUCKET =
-    process.env.S3_BUCKET_NAME ||
-    process.env.S3_BUCKET;
+  const BUCKET = process.env.S3_BUCKET;
 
-  const ACCESS_KEY_ID =
-    process.env.AWS_S3_ACCESS_KEY_ID ||
-    process.env.AWS_ACCESS_KEY_ID;
+  const ACCESS_KEY_ID = process.env.AWS_ACCESS_KEY_ID;
 
-  const SECRET_ACCESS_KEY =
-    process.env.AWS_S3_SECRET_ACCESS_KEY ||
-    process.env.AWS_SECRET_ACCESS_KEY;
+  const SECRET_ACCESS_KEY = process.env.AWS_SECRET_ACCESS_KEY;
 
   const MAX_BYTES = Number(process.env.MAX_UPLOAD_MB || 25) * 1024 * 1024;
 
