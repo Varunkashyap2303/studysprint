@@ -1,0 +1,14 @@
+{
+  "user_id_hash": "test_u1",
+  "timestamp": 1730870000000,
+  "features": {
+    "inactivity_ms": 1500,
+    "scroll_var": 0.4,
+    "scroll_direction_flips": 1,
+    "tab_switches": 0,
+    "mouse_jitter": 0.1,
+    "key_iei_std": 60,
+    "route_switches": 0,
+    "raf_jank_ratio": 0.03
+  }
+}
