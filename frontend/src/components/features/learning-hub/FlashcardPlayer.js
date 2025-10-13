@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { QuizProgress } from "./QuizProgress";
 import { FlashcardCanvas } from "./FlashcardCanvas";
@@ -18,14 +18,28 @@ export function FlashcardPlayer({ title, subtitle, flashcards, onExit }) {
   const currentCard = flashcards[currentCardIndex];
   const isLastCard = currentCardIndex === flashcards.length - 1;
 
-  // Timer
+  // timer: stop when sessionCompleted is true
+  const intervalRef = useRef(null);
+
   useEffect(() => {
-    const interval = setInterval(
-      () => setTimeElapsed((prev) => prev + 1),
-      1000
-    );
-    return () => clearInterval(interval);
-  }, []);
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
+    if (!sessionCompleted) {
+      intervalRef.current = setInterval(() => {
+        setTimeElapsed((prev) => prev + 1);
+      }, 1000);
+    }
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+  }, [sessionCompleted]);
 
   // Keyboard shortcuts
   useEffect(() => {
