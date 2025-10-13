@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import {
   BookOpen,
   TrendingUp,
@@ -24,6 +24,214 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+// ====================================================================
+// Embedded dashboard storage (localStorage) - ENGLISH COMMENTS ONLY
+// ====================================================================
+
+// Fixed storage key and version
+const DASHBOARD_KEY = "studyHub.dashboard.v1";
+const DASHBOARD_VERSION = "v1";
+
+// Utils
+function storageAvailable() {
+  try {
+    localStorage.setItem("__ls_t__", "1");
+    localStorage.removeItem("__ls_t__");
+    return true;
+  } catch {
+    return false;
+  }
+}
+function readJSON(key, fallback) {
+  if (!storageAvailable()) return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function writeJSON(key, value) {
+  if (!storageAvailable()) return false;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function clamp(n, min, max) {
+  n = Number(n);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(Math.max(n, min), max);
+}
+function toInt(n) {
+  n = Number(n);
+  if (!Number.isFinite(n)) return 0;
+  return Math.trunc(n);
+}
+
+// Internal raw shape (used to derive public view)
+const INTERNAL_DEFAULTS = {
+  version: DASHBOARD_VERSION,
+  lastUpdatedTs: 0,
+  quizzesThisWeek: 0,
+  totalStudyTimeMin: 0,
+  dayStreak: 0,
+  quizScoreSum: 0, // sum of % scores
+  quizScoreCount: 0,
+  totalQuizQuestionsCompleted: 0, // used for quizMasteryPct (/1000)
+  totalFlashcardsCount: 0, // used for flashcardPracticePct (/1000)
+  __lastStudyDayISO: null,
+};
+
+function normalizeInternal(input = {}) {
+  const src = { ...INTERNAL_DEFAULTS, ...(input || {}) };
+  return {
+    version: DASHBOARD_VERSION,
+    lastUpdatedTs: Number.isFinite(src.lastUpdatedTs)
+      ? src.lastUpdatedTs
+      : Date.now(),
+    quizzesThisWeek: clamp(src.quizzesThisWeek, 0, 9999),
+    totalStudyTimeMin: clamp(src.totalStudyTimeMin, 0, 999999),
+    dayStreak: clamp(src.dayStreak, 0, 9999),
+    quizScoreSum: clamp(src.quizScoreSum, 0, 9_999_999),
+    quizScoreCount: clamp(src.quizScoreCount, 0, 999_999),
+    totalQuizQuestionsCompleted: clamp(
+      src.totalQuizQuestionsCompleted,
+      0,
+      1_000_000
+    ),
+    totalFlashcardsCount: clamp(src.totalFlashcardsCount, 0, 1_000_000),
+    __lastStudyDayISO:
+      typeof src.__lastStudyDayISO === "string" ? src.__lastStudyDayISO : null,
+  };
+}
+
+// Public view model (percentages are computed)
+function deriveView(internal) {
+  const i = normalizeInternal(internal);
+  const avgQuizScorePct =
+    i.quizScoreCount > 0 ? clamp(i.quizScoreSum / i.quizScoreCount, 0, 100) : 0;
+  const quizMasteryPct = clamp(
+    (i.totalQuizQuestionsCompleted / 1000) * 100,
+    0,
+    100
+  );
+  const flashcardPracticePct = clamp(
+    (i.totalFlashcardsCount / 1000) * 100,
+    0,
+    100
+  );
+  return {
+    version: i.version,
+    lastUpdatedTs: i.lastUpdatedTs,
+    quizzesThisWeek: i.quizzesThisWeek,
+    avgQuizScorePct,
+    totalStudyTimeMin: i.totalStudyTimeMin,
+    dayStreak: i.dayStreak,
+    quizMasteryPct,
+    flashcardPracticePct,
+  };
+}
+
+// Public API
+function loadDashboard() {
+  const raw = readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS);
+  return deriveView(raw);
+}
+function saveDashboard(patch = {}) {
+  const current = normalizeInternal(readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS));
+  const merged = normalizeInternal({
+    ...current,
+    ...patch,
+    lastUpdatedTs: Date.now(),
+  });
+  writeJSON(DASHBOARD_KEY, merged);
+  return deriveView(merged);
+}
+function recordQuizResult({ scorePct = 0, questionsCompleted = 0 } = {}) {
+  const cur = normalizeInternal(readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS));
+  const sum = clamp(cur.quizScoreSum + clamp(scorePct, 0, 100), 0, 9_999_999);
+  const cnt = clamp(cur.quizScoreCount + 1, 0, 999_999);
+  const doneQ = clamp(
+    cur.totalQuizQuestionsCompleted + toInt(questionsCompleted),
+    0,
+    1_000_000
+  );
+  const updated = normalizeInternal({
+    ...cur,
+    quizScoreSum: sum,
+    quizScoreCount: cnt,
+    totalQuizQuestionsCompleted: doneQ,
+    quizzesThisWeek: clamp(cur.quizzesThisWeek + 1, 0, 9999),
+    lastUpdatedTs: Date.now(),
+  });
+  writeJSON(DASHBOARD_KEY, updated);
+  return deriveView(updated);
+}
+function addFlashcards(count = 0) {
+  const cur = normalizeInternal(readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS));
+  const total = clamp(cur.totalFlashcardsCount + toInt(count), 0, 1_000_000);
+  const updated = normalizeInternal({
+    ...cur,
+    totalFlashcardsCount: total,
+    lastUpdatedTs: Date.now(),
+  });
+  writeJSON(DASHBOARD_KEY, updated);
+  return deriveView(updated);
+}
+function addStudyMinutes(min = 0) {
+  const cur = normalizeInternal(readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS));
+  const total = clamp(cur.totalStudyTimeMin + toInt(min), 0, 999_999);
+  const updated = normalizeInternal({
+    ...cur,
+    totalStudyTimeMin: total,
+    lastUpdatedTs: Date.now(),
+  });
+  writeJSON(DASHBOARD_KEY, updated);
+  return deriveView(updated);
+}
+function markStudiedToday() {
+  const cur = normalizeInternal(readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayISO = today.toISOString();
+  let streak = cur.dayStreak;
+  if (cur.__lastStudyDayISO) {
+    const last = new Date(cur.__lastStudyDayISO);
+    last.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((today - last) / 86400000);
+    if (diffDays === 1) streak = clamp(streak + 1, 0, 9999);
+    else if (diffDays > 1) streak = 1;
+  } else {
+    streak = Math.max(1, streak || 0);
+  }
+  const updated = normalizeInternal({
+    ...cur,
+    dayStreak: streak,
+    __lastStudyDayISO: todayISO,
+    lastUpdatedTs: Date.now(),
+  });
+  writeJSON(DASHBOARD_KEY, updated);
+  return deriveView(updated);
+}
+function minutesToHHMM(min) {
+  const h = Math.floor(min / 60);
+  const m = Math.floor(min % 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+function timeAgo(ts) {
+  const diff = Math.max(0, Date.now() - ts);
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "Updated just now";
+  if (m < 60) return `Updated ${m}m ago`;
+  const h = Math.floor(m / 60);
+  return `Updated ${h}h ago`;
+}
+
+// ====================================================================
+
 export default function LearningHub() {
   const [activeTab, setActiveTab] = useState("dashboard"); // 'dashboard' | 'upload'
   const [currentStep, setCurrentStep] = useState(1); // 1 | 2 | 3
@@ -38,16 +246,52 @@ export default function LearningHub() {
 
   const fileInputRef = useRef(null);
 
-  // Mock dashboard data
-  const dashboardData = {
-    quizzesThisWeek: 7,
-    averageScore: 82,
-    totalStudyTime: "05:40",
-    dayStreak: 5,
-    quizMastery: 68,
-    flashcardPractice: 45,
-    lastUpdated: "3m ago",
-  };
+  // Load dashboard from localStorage on mount
+  const [db, setDb] = useState(loadDashboard());
+  useEffect(() => {
+    setDb(loadDashboard());
+  }, []);
+  // put this inside your component (e.g., inside LearningHub), not at top-level
+  useEffect(() => {
+    // expose helpers for console debugging
+    window.dash = {
+      load: loadDashboard,
+      save: saveDashboard,
+      recordQuizResult,
+      addFlashcards,
+      addStudyMinutes,
+      markStudiedToday,
+    };
+
+    // optional: expose top-level aliases
+    window.loadDashboard = loadDashboard;
+    window.saveDashboard = saveDashboard;
+    window.recordQuizResult = recordQuizResult;
+    window.addFlashcards = addFlashcards;
+    window.addStudyMinutes = addStudyMinutes;
+    window.markStudiedToday = markStudiedToday;
+
+    // verify in console quickly
+    console.log("[dash] helpers attached:", Object.keys(window.dash));
+
+    // clean up on unmount (hot reload will re-attach)
+    return () => {
+      delete window.dash;
+      delete window.loadDashboard;
+      delete window.saveDashboard;
+      delete window.recordQuizResult;
+      delete window.addFlashcards;
+      delete window.addStudyMinutes;
+      delete window.markStudiedToday;
+    };
+  }, []);
+
+  // When user visits Dashboard tab, mark studied today (optional, you can move this to a specific action)
+  useEffect(() => {
+    if (activeTab === "dashboard") {
+      setDb(markStudiedToday());
+    }
+  }, [activeTab]);
 
   // --- File validation ---
   const validateFile = (file) => {
@@ -59,9 +303,8 @@ export default function LearningHub() {
     return "";
   };
 
-  // 取得預簽名網址，然後把檔案 PUT 上去
+  // Upload to S3 with pre-signed URL
   async function uploadToS3(file) {
-    // 1) 向後端要 pre-signed URL
     const presignRes = await fetch("/api/s3-IL-upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -70,37 +313,26 @@ export default function LearningHub() {
         contentType: file.type || "application/pdf",
       }),
     });
-
-    if (!presignRes.ok) {
-      throw new Error("Failed to get upload URL");
-    }
+    if (!presignRes.ok) throw new Error("Failed to get upload URL");
     const { url, key } = await presignRes.json();
 
-    // 2) 直接 PUT 到 S3（注意 Content-Type）
     const putRes = await fetch(url, {
       method: "PUT",
       headers: { "Content-Type": file.type || "application/pdf" },
       body: file,
     });
+    if (!putRes.ok) throw new Error("Upload to S3 failed");
 
-    if (!putRes.ok) {
-      throw new Error("Upload to S3 failed");
-    }
-
-    // 3) 回傳 S3 物件位址（之後可存 DB / 顯示用）
     const publicUrl = `https://${
       process.env.NEXT_PUBLIC_S3_PUBLIC_BASE_IL ??
       `${process.env.S3_BUCKET_IL || ""}.s3.${
         process.env.AWS_REGION || ""
       }.amazonaws.com`
     }/${key}`;
-    // 若你沒有設定 NEXT_PUBLIC_*，也可以直接手動組：
-    // const publicUrl = `https://${BUCKET}.s3.${REGION}.amazonaws.com/${key}`;
-    console.log(publicUrl);
     return { key, publicUrl };
   }
 
-  // 取代你原本的 handleFileSelect
+  // Handle file selection and upload
   const handleFileSelect = async (file) => {
     const error = validateFile(file);
     if (error) {
@@ -108,22 +340,14 @@ export default function LearningHub() {
       setUploadedFile(null);
       return;
     }
-
     setFileError("");
     setUploadedFile({ name: file.name, size: file.size, file });
 
     try {
-      // 上傳
       const { publicUrl } = await uploadToS3(file);
-
-      // ✅ 上傳成功：把這個連結存起來或直接用來預覽
-      // 如果你要用右側 iframe 直接看 PDF：
-      // setActiveTab("dashboard"); // 或保持在 upload
-      // setCurrentStep(2); // 看你的流程
-      // 你有另一個頁面是用 pdfUrl 顯示 PDF 的話：
-      // setPdfUrl(publicUrl);
-
       toast.success("Upload complete");
+      // Optional: treat upload as study activity
+      setDb(markStudiedToday());
     } catch (e) {
       console.error(e);
       setFileError("Upload failed. Please try again.");
@@ -131,42 +355,37 @@ export default function LearningHub() {
     }
   };
 
-  // --- DnD handlers ---
+  // DnD handlers
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
     setIsDragging(true);
   }, []);
-
   const handleDragLeave = useCallback((e) => {
     e.preventDefault();
     setIsDragging(false);
   }, []);
-
   const handleDrop = useCallback((e) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer?.files?.[0];
     if (file) handleFileSelect(file);
   }, []);
-
   const handleFileInputChange = (e) => {
     const file = e.target.files?.[0];
     if (file) handleFileSelect(file);
   };
-
   const removeFile = () => {
     setUploadedFile(null);
     setFileError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
-
   const formatFileSize = (bytes) => {
     if (bytes < 1024) return bytes + " B";
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   };
 
-  // --- Generators ---
+  // Generators
   const generateFlashcards = (count) => {
     const list = Array.from({ length: count }, (_, i) => ({
       id: `fc-${i}`,
@@ -176,8 +395,9 @@ export default function LearningHub() {
       }. This is a sample definition that would be extracted from your PDF.`,
     }));
     setFlashcards(list);
+    // Update totals: we "add" flashcards to user inventory
+    setDb(addFlashcards(count));
   };
-
   const generateMCQQuestions = (count) => {
     const list = Array.from({ length: count }, (_, i) => ({
       id: `mcq-${i}`,
@@ -195,7 +415,7 @@ export default function LearningHub() {
     setMCQQuestions(list);
   };
 
-  // --- Wizard nav ---
+  // Wizard nav
   const handleNextStep = () => {
     if (currentStep === 1 && uploadedFile) {
       setCurrentStep(2);
@@ -205,11 +425,9 @@ export default function LearningHub() {
       setCurrentStep(3);
     }
   };
-
   const handlePrevStep = () => {
     if (currentStep > 1) setCurrentStep(currentStep - 1);
   };
-
   const resetWizard = () => {
     setCurrentStep(1);
     setUploadedFile(null);
@@ -220,211 +438,230 @@ export default function LearningHub() {
     setMCQQuestions([]);
   };
 
-  // --- Views ---
-  const renderDashboard = () => (
-    <div className="space-y-8">
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Quizzes this week */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center">
-              <Brain className="h-6 w-6 text-orange-500" />
-            </div>
-            <button
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              title="Average of last 7 days"
-              aria-label="Average of last 7 days"
-            >
-              <Info className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            <div className="text-3xl font-semibold text-gray-900">
-              {dashboardData.quizzesThisWeek}
-            </div>
-            <div className="text-sm text-gray-600">Quizzes this week</div>
-            <div className="text-xs text-gray-400 mt-2">
-              Updated {dashboardData.lastUpdated}
-            </div>
-          </div>
-        </div>
+  // Dashboard view (now driven by `db`)
+  const renderDashboard = () => {
+    const lastUpdatedLabel = timeAgo(db.lastUpdatedTs);
+    // derive item counts from percentages (denominator 1000)
+    const masteryCount = Math.min(1000, Math.round(db.quizMasteryPct * 10));
+    const flashcardCount = Math.min(
+      1000,
+      Math.round(db.flashcardPracticePct * 10)
+    );
 
-        {/* Average quiz score */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center">
-              <Target className="h-6 w-6 text-blue-500" />
-            </div>
-            <button
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              title="Average of last 7 days"
-              aria-label="Average of last 7 days"
-            >
-              <Info className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            <div className="text-3xl font-semibold text-gray-900">
-              {dashboardData.averageScore}%
-            </div>
-            <div className="text-sm text-gray-600">Average quiz score</div>
-            <div className="text-xs text-gray-400 mt-2">
-              Updated {dashboardData.lastUpdated}
-            </div>
-          </div>
-        </div>
-
-        {/* Total study time */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-teal-50 flex items-center justify-center">
-              <Clock className="h-6 w-6 text-teal-500" />
-            </div>
-            <button
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              title="Total time this week"
-              aria-label="Total time this week"
-            >
-              <Info className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            <div className="text-3xl font-semibold text-gray-900">
-              {dashboardData.totalStudyTime}
-            </div>
-            <div className="text-sm text-gray-600">Total study time</div>
-            <div className="text-xs text-gray-400 mt-2">
-              Updated {dashboardData.lastUpdated}
-            </div>
-          </div>
-        </div>
-
-        {/* Day Streak */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
-          <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center">
-              <Flame className="h-6 w-6 text-orange-500" />
-            </div>
-            <button
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              title="Consecutive days of study"
-              aria-label="Consecutive days of study"
-            >
-              <Info className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            <div className="text-3xl font-semibold text-gray-900">
-              {dashboardData.dayStreak}
-            </div>
-            <div className="text-sm text-gray-600">Day Streak</div>
-            <div className="text-xs text-gray-400 mt-2">
-              Updated {dashboardData.lastUpdated}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Progress Bars */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Quiz Mastery */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
-                <TrendingUp className="h-5 w-5 text-purple-500" />
+    return (
+      <div className="space-y-8">
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Quizzes this week */}
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
+            <div className="flex items-start justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center">
+                <Brain className="h-6 w-6 text-orange-500" />
               </div>
-              <div>
-                <h3 className="font-semibold text-gray-900">Quiz Mastery</h3>
-                <p className="text-xs text-gray-500">Overall quiz completion</p>
+              <button
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+                title="Quizzes completed this week"
+                aria-label="Quizzes completed this week"
+              >
+                <Info className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              <div className="text-3xl font-semibold text-gray-900">
+                {db.quizzesThisWeek}
+              </div>
+              <div className="text-sm text-gray-600">Quizzes this week</div>
+              <div className="text-xs text-gray-400 mt-2">
+                {lastUpdatedLabel}
               </div>
             </div>
-            <div className="text-2xl font-semibold text-gray-900">
-              {dashboardData.quizMastery}%
+          </div>
+
+          {/* Average quiz score */}
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
+            <div className="flex items-start justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center">
+                <Target className="h-6 w-6 text-blue-500" />
+              </div>
+              <button
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+                title="Average across all quizzes"
+                aria-label="Average across all quizzes"
+              >
+                <Info className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              <div className="text-3xl font-semibold text-gray-900">
+                {Math.round(db.avgQuizScorePct)}%
+              </div>
+              <div className="text-sm text-gray-600">Average quiz score</div>
+              <div className="text-xs text-gray-400 mt-2">
+                {lastUpdatedLabel}
+              </div>
             </div>
           </div>
-          <div className="space-y-2">
-            <div
-              className="w-full h-3 bg-gray-100 rounded-full overflow-hidden"
-              role="progressbar"
-              aria-valuenow={dashboardData.quizMastery}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`Quiz mastery ${dashboardData.quizMastery}%`}
-            >
+
+          {/* Total study time */}
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
+            <div className="flex items-start justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-teal-50 flex items-center justify-center">
+                <Clock className="h-6 w-6 text-teal-500" />
+              </div>
+              <button
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+                title="Total study time"
+                aria-label="Total study time"
+              >
+                <Info className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              <div className="text-3xl font-semibold text-gray-900">
+                {minutesToHHMM(db.totalStudyTimeMin)}
+              </div>
+              <div className="text-sm text-gray-600">Total study time</div>
+              <div className="text-xs text-gray-400 mt-2">
+                {lastUpdatedLabel}
+              </div>
+            </div>
+          </div>
+
+          {/* Day Streak */}
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 group hover:shadow-md transition-shadow duration-300">
+            <div className="flex items-start justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center">
+                <Flame className="h-6 w-6 text-orange-500" />
+              </div>
+              <button
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+                title="Consecutive study days"
+                aria-label="Consecutive study days"
+              >
+                <Info className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              <div className="text-3xl font-semibold text-gray-900">
+                {db.dayStreak}
+              </div>
+              <div className="text-sm text-gray-600">Day Streak</div>
+              <div className="text-xs text-gray-400 mt-2">
+                {lastUpdatedLabel}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Progress Bars */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Quiz Mastery */}
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
+                  <TrendingUp className="h-5 w-5 text-purple-500" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Quiz Mastery</h3>
+                  <p className="text-xs text-gray-500">
+                    Overall quiz completion
+                  </p>
+                </div>
+              </div>
+              <div className="text-2xl font-semibold text-gray-900">
+                {Math.round(db.quizMasteryPct)}%
+              </div>
+            </div>
+            <div className="space-y-2">
               <div
-                className="h-full bg-gradient-to-r from-purple-500 to-purple-400 rounded-full transition-all duration-500"
-                style={{ width: `${dashboardData.quizMastery}%` }}
-              />
-            </div>
-            <div className="text-xs text-gray-400">
-              Updated {dashboardData.lastUpdated}
+                className="w-full h-3 bg-gray-100 rounded-full overflow-hidden"
+                role="progressbar"
+                aria-valuenow={Math.round(db.quizMasteryPct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`Quiz mastery ${Math.round(db.quizMasteryPct)}%`}
+              >
+                <div
+                  className="h-full bg-gradient-to-r from-purple-500 to-purple-400 rounded-full transition-all duration-500"
+                  style={{ width: `${db.quizMasteryPct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>{masteryCount}</span>
+                <span>1000</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Flashcard Practice */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
-                <Layers className="h-5 w-5 text-green-500" />
+          {/* Flashcard Practice */}
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
+                  <Layers className="h-5 w-5 text-green-500" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">
+                    Flashcard Practice
+                  </h3>
+                  <p className="text-xs text-gray-500">Flashcard completion</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-gray-900">
-                  Flashcard Practice
-                </h3>
-                <p className="text-xs text-gray-500">Flashcard completion</p>
+              <div className="text-2xl font-semibold text-gray-900">
+                {Math.round(db.flashcardPracticePct)}%
               </div>
             </div>
-            <div className="text-2xl font-semibold text-gray-900">
-              {dashboardData.flashcardPractice}%
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div
-              className="w-full h-3 bg-gray-100 rounded-full overflow-hidden"
-              role="progressbar"
-              aria-valuenow={dashboardData.flashcardPractice}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`Flashcard practice ${dashboardData.flashcardPractice}%`}
-            >
+            <div className="space-y-2">
               <div
-                className="h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full transition-all duration-500"
-                style={{ width: `${dashboardData.flashcardPractice}%` }}
-              />
-            </div>
-            <div className="text-xs text-gray-400">
-              Updated {dashboardData.lastUpdated}
+                className="w-full h-3 bg-gray-100 rounded-full overflow-hidden"
+                role="progressbar"
+                aria-valuenow={Math.round(db.flashcardPracticePct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`Flashcard practice ${Math.round(
+                  db.flashcardPracticePct
+                )}%`}
+              >
+                <div
+                  className="h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full transition-all duration-500"
+                  style={{ width: `${db.flashcardPracticePct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>{flashcardCount}</span>
+                <span>1000</span>
+              </div>
             </div>
           </div>
         </div>
+
+        {/* Empty state */}
+        {db.quizzesThisWeek === 0 && (
+          <div className="bg-gray-50 rounded-xl p-12 text-center">
+            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <BookOpen className="h-8 w-8 text-gray-400" />
+            </div>
+            <h3 className="font-semibold text-gray-900 mb-2">
+              No activity yet
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Start by uploading a PDF to create quizzes and flashcards.
+            </p>
+            <button
+              onClick={() => setActiveTab("upload")}
+              className="inline-flex items-center px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors duration-200"
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Upload Your First PDF
+            </button>
+          </div>
+        )}
       </div>
+    );
+  };
 
-      {/* Empty state */}
-      {dashboardData.quizzesThisWeek === 0 && (
-        <div className="bg-gray-50 rounded-xl p-12 text-center">
-          <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
-            <BookOpen className="h-8 w-8 text-gray-400" />
-          </div>
-          <h3 className="font-semibold text-gray-900 mb-2">No activity yet</h3>
-          <p className="text-gray-600 mb-6">
-            Start by uploading a PDF to create quizzes and flashcards.
-          </p>
-          <button
-            onClick={() => setActiveTab("upload")}
-            className="inline-flex items-center px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors duration-200"
-          >
-            <Upload className="h-4 w-4 mr-2" />
-            Upload Your First PDF
-          </button>
-        </div>
-      )}
-    </div>
-  );
-
+  // Upload wizard (unchanged UI; with some new data updates on actions)
   const renderUploadWizard = () => (
     <div className="space-y-6">
       {/* Stepper */}
@@ -805,14 +1042,20 @@ export default function LearningHub() {
               </button>
               <div className="flex space-x-3">
                 <button
-                  onClick={() => toast.success("Flashcards saved to library!")}
+                  onClick={() => {
+                    toast.success("Flashcards saved to library!");
+                    setDb(markStudiedToday());
+                  }}
                   className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 transition-colors duration-200"
                 >
                   <Save className="h-4 w-4 mr-2" />
                   Save to Library
                 </button>
                 <button
-                  onClick={() => toast.success("Starting flashcard practice!")}
+                  onClick={() => {
+                    toast.success("Starting flashcard practice!");
+                    setDb(addStudyMinutes(10));
+                  }}
                   className="inline-flex items-center px-6 py-3 rounded-xl font-semibold bg-orange-500 hover:bg-orange-600 text-white transition-colors duration-200"
                 >
                   <Play className="h-4 w-4 mr-2" />
@@ -910,14 +1153,22 @@ export default function LearningHub() {
               </button>
               <div className="flex space-x-3">
                 <button
-                  onClick={() => toast.success("Quiz saved to library!")}
+                  onClick={() => {
+                    toast.success("Quiz saved to library!");
+                    setDb(markStudiedToday());
+                  }}
                   className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 transition-colors duration-200"
                 >
                   <Save className="h-4 w-4 mr-2" />
                   Save to Library
                 </button>
                 <button
-                  onClick={() => toast.success("Starting quiz!")}
+                  onClick={() => {
+                    toast.success("Starting quiz!");
+                    // Example: after a quiz finishes elsewhere, call recordQuizResult({ scorePct, questionsCompleted })
+                    // Here we simulate study time add:
+                    setDb(addStudyMinutes(15));
+                  }}
                   className="inline-flex items-center px-6 py-3 rounded-xl font-semibold bg-orange-500 hover:bg-orange-600 text-white transition-colors duration-200"
                 >
                   <Play className="h-4 w-4 mr-2" />
@@ -931,7 +1182,7 @@ export default function LearningHub() {
     </div>
   );
 
-  // --- Layout ---
+  // Layout
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -951,12 +1202,6 @@ export default function LearningHub() {
                 </p>
               </div>
             </div>
-            {/* <button
-              onClick={onNavigateHome}
-              className="text-sm text-gray-600 hover:text-gray-900 transition-colors duration-200"
-            >
-              Back to Home
-            </button> */}
           </div>
 
           {/* Tabs */}
