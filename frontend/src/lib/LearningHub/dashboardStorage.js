@@ -247,3 +247,14 @@ export function timeAgo(ts) {
   const h = Math.floor(m / 60);
   return `Updated ${h}h ago`;
 }
+// Increment quizzesThisWeek without touching score bookkeeping
+export function incrementQuizzes(n = 1) {
+  const cur = normalizeInternal(readJSON(DASHBOARD_KEY, INTERNAL_DEFAULTS));
+  const updated = normalizeInternal({
+    ...cur,
+    quizzesThisWeek: clamp(cur.quizzesThisWeek + toInt(n), 0, 9999),
+    lastUpdatedTs: Date.now(),
+  });
+  writeJSON(DASHBOARD_KEY, updated);
+  return deriveView(updated);
+}

@@ -8,6 +8,13 @@ import {
   BookOpen,
   CheckCircle2,
 } from "lucide-react";
+import { useEffect } from "react";
+import {
+  addStudyMinutes,
+  recordQuizResult,
+  addFlashcards,
+  incrementQuizzes,
+} from "@/lib/LearningHub/dashboardStorage";
 
 export function QuizResults({
   mode, // 'mcq' | 'flashcards'
@@ -40,6 +47,37 @@ export function QuizResults({
   };
 
   const performance = getPerformanceMessage();
+
+  // persist result into dashboard storage on mount (run once)
+  useEffect(() => {
+    try {
+      // 1) time -> minutes (ceil, at least 1 min if any time has passed)
+      const minutes = Math.max(0, Math.ceil((timeElapsed || 0) / 60));
+      if (minutes > 0) addStudyMinutes(minutes);
+
+      if (mode === "mcq") {
+        // 2) MCQ: average, weekly count, completed questions
+        const scorePct =
+          total > 0 ? Math.round(((score || 0) / total) * 100) : 0;
+        const done = Number(totalAnswered) || 0;
+
+        recordQuizResult({
+          scorePct,
+          questionsCompleted: done,
+        });
+      } else if (mode === "flashcards") {
+        // 3) Flashcards: add cards, and count this as a quiz this week
+        const cards = Number(totalAnswered) || 0;
+        if (cards > 0) addFlashcards(cards);
+        incrementQuizzes(1);
+      }
+    } catch (err) {
+      // do not break the UI if storage fails
+      console.error("Persisting dashboard stats failed:", err);
+    }
+    // empty deps -> only once when results page mounts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="h-[calc(100dvh-64px)] bg-gray-50 flex items-center justify-center px-4">

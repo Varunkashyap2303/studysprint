@@ -426,6 +426,13 @@ export default function LearningHub() {
 
   const renderDashboard = () => {
     const lastUpdatedLabel = timeAgo(db.lastUpdatedTs);
+    // derive item counts from percentages (denominator 1000)
+    const masteryCount = Math.min(1000, Math.round(db.quizMasteryPct * 10));
+    const flashcardCount = Math.min(
+      1000,
+      Math.round(db.flashcardPracticePct * 10)
+    );
+
     return (
       <div className="space-y-8">
         {/* KPI cards */}
@@ -556,6 +563,10 @@ export default function LearningHub() {
                   style={{ width: `${db.quizMasteryPct}%` }}
                 />
               </div>
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>{masteryCount}</span>
+                <span>1000</span>
+              </div>
             </div>
           </div>
 
@@ -591,6 +602,10 @@ export default function LearningHub() {
                   className="h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full"
                   style={{ width: `${db.flashcardPracticePct}%` }}
                 />
+              </div>
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>{flashcardCount}</span>
+                <span>1000</span>
               </div>
             </div>
           </div>
