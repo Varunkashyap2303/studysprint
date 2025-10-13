@@ -13,13 +13,7 @@ import { QuizProgress } from "./QuizProgress";
 import { OptionRow } from "./OptionRow";
 import { QuizResults } from "./QuizResults";
 
-export function MCQQuizPlayer({
-  title,
-  subtitle,
-  questions,
-  onExit,
-  onComplete,
-}) {
+export function MCQQuizPlayer({ title, subtitle, questions, onExit }) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [answeredQuestions, setAnsweredQuestions] = useState(new Map());
@@ -29,7 +23,7 @@ export function MCQQuizPlayer({
   const [showExitModal, setShowExitModal] = useState(false);
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [validationError, setValidationError] = useState("");
-  const [answers, setAnswers] = useState([]);
+  // const [answers, setAnswers] = useState([]);
 
   const currentQuestion = questions[currentQuestionIndex];
   const isLastQuestion = currentQuestionIndex === questions.length - 1;
@@ -113,8 +107,10 @@ export function MCQQuizPlayer({
 
   const handleSkip = () => {
     if (isLastQuestion) {
-      // quiz ends here
-      finishQuiz(); // ← call centralized finish
+      setQuizCompleted(true); // end the quiz
+      setSelectedAnswer(null); // optional: clear selection
+      setValidationError("");
+      setShowFeedback(false);
     } else {
       setCurrentQuestionIndex((prev) => prev + 1);
       setSelectedAnswer(null);
@@ -140,29 +136,29 @@ export function MCQQuizPlayer({
     setQuizCompleted(false);
     setValidationError("");
   };
-  const getCorrectCount = () => {
-    if (answers && answers.length) {
-      return answers.filter((a) => a && a.isCorrect).length;
-    }
-    return 0;
-  };
+  // const getCorrectCount = () => {
+  //   if (answers && answers.length) {
+  //     return answers.filter((a) => a && a.isCorrect).length;
+  //   }
+  //   return 0;
+  // };
 
-  const finishQuiz = () => {
-    // mark completed first (this also stops the timer effect)
-    setQuizCompleted(true);
+  // const finishQuiz = () => {
+  //   // mark completed first (this also stops the timer effect)
+  //   setQuizCompleted(true);
 
-    // compute stats
-    const correctCount = getCorrectCount();
-    const totalQuestions = questions.length;
+  //   // compute stats
+  //   const correctCount = getCorrectCount();
+  //   const totalQuestions = questions.length;
 
-    // notify parent (durationSec uses the current state value)
-    onComplete?.({
-      mode: "mcq",
-      durationSec: timeElapsed,
-      totalQuestions,
-      correctCount,
-    });
-  };
+  //   // notify parent (durationSec uses the current state value)
+  //   onComplete?.({
+  //     mode: "mcq",
+  //     durationSec: timeElapsed,
+  //     totalQuestions,
+  //     correctCount,
+  //   });
+  // };
 
   const calculateScore = () => {
     let correct = 0;
