@@ -409,6 +409,22 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     </div>
   );
 
+  function handleMinimalComplete() {
+    const t = steps[currentIndex];
+    if (!t) return;
+
+    // mark done
+    setSteps((prev) =>
+      prev.map((s, i) => (i === currentIndex ? { ...s, isCompleted: true } : s))
+    );
+
+    // go to the next incompleete task
+    const nextIdx = steps.findIndex(
+      (s, i) => i > currentIndex && !s.isCompleted
+    );
+    if (nextIdx !== -1) setCurrentIndex(nextIdx);
+  }
+
   const ConfirmCompleteModal = ({ open, taskTitle, onCancel, onConfirm }) => {
     // Inline helper to load & loop a smooth segment of a Lottie animation from /public
     const CatLottie = memo(function CatLottie({
@@ -654,7 +670,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
 
     if (go) {
       hasPromptedThisSessionRef.current = true;
-      setFocusMode("minimal"); // ✅ your current way to show MinimalModeView
+      setFocusMode("minimal");
     }
   }
   /** ---------------- Render: SETUP vs RUN ---------------- */
@@ -700,6 +716,7 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
     );
 
     // Minimal mode UI
+    // --- Minimal mode UI ---
     if (focusMode === "minimal") {
       return (
         <MinimalModeView
@@ -707,9 +724,8 @@ export default function TaskBreakdownPage({ onNavigateToStudy }) {
           setFocusMode={setFocusMode}
           focusMode={focusMode}
           elapsedProgress={donePct}
-          currentTask={currentStep}
-          completedTasks={confirmTaskId}
-          tasks={steps}
+          currentTaskTitle={steps[currentIndex]?.title || "Untitled task"}
+          onCompleteTask={handleMinimalComplete}
           pdfUrl={pdfUrl}
         />
       );
