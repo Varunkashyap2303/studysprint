@@ -121,7 +121,7 @@ export function FlashcardPlayer({ title, subtitle, flashcards, onExit }) {
             Leave flashcard session?
           </h3>
           <p className="text-gray-600 mb-6">
-            Your progress won't be saved. Are you sure you want to exit?
+            Your progress won&apos;t be saved. Are you sure you want to exit?
           </p>
           <div className="flex space-x-3">
             <button
