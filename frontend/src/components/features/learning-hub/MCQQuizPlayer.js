@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,7 +13,13 @@ import { QuizProgress } from "./QuizProgress";
 import { OptionRow } from "./OptionRow";
 import { QuizResults } from "./QuizResults";
 
-export function MCQQuizPlayer({ title, subtitle, questions, onExit }) {
+export function MCQQuizPlayer({
+  title,
+  subtitle,
+  questions,
+  onExit,
+  onComplete,
+}) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [answeredQuestions, setAnsweredQuestions] = useState(new Map());
@@ -23,18 +29,36 @@ export function MCQQuizPlayer({ title, subtitle, questions, onExit }) {
   const [showExitModal, setShowExitModal] = useState(false);
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [validationError, setValidationError] = useState("");
+  const [answers, setAnswers] = useState([]);
 
   const currentQuestion = questions[currentQuestionIndex];
   const isLastQuestion = currentQuestionIndex === questions.length - 1;
 
-  // Timer
+  // timer: stop when quizCompleted is true
+  const intervalRef = useRef(null);
+
   useEffect(() => {
-    const interval = setInterval(
-      () => setTimeElapsed((prev) => prev + 1),
-      1000
-    );
-    return () => clearInterval(interval);
-  }, []);
+    // clear any running interval before (re)starting
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
+    if (!quizCompleted) {
+      // start timer only when quiz is not completed
+      intervalRef.current = setInterval(() => {
+        setTimeElapsed((prev) => prev + 1);
+      }, 1000);
+    }
+
+    // cleanup on unmount or when quizCompleted changes
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+  }, [quizCompleted]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -88,8 +112,10 @@ export function MCQQuizPlayer({ title, subtitle, questions, onExit }) {
   };
 
   const handleSkip = () => {
-    if (isLastQuestion) setQuizCompleted(true);
-    else {
+    if (isLastQuestion) {
+      // quiz ends here
+      finishQuiz(); // ← call centralized finish
+    } else {
       setCurrentQuestionIndex((prev) => prev + 1);
       setSelectedAnswer(null);
       setValidationError("");
@@ -113,6 +139,29 @@ export function MCQQuizPlayer({ title, subtitle, questions, onExit }) {
     setTimeElapsed(0);
     setQuizCompleted(false);
     setValidationError("");
+  };
+  const getCorrectCount = () => {
+    if (answers && answers.length) {
+      return answers.filter((a) => a && a.isCorrect).length;
+    }
+    return 0;
+  };
+
+  const finishQuiz = () => {
+    // mark completed first (this also stops the timer effect)
+    setQuizCompleted(true);
+
+    // compute stats
+    const correctCount = getCorrectCount();
+    const totalQuestions = questions.length;
+
+    // notify parent (durationSec uses the current state value)
+    onComplete?.({
+      mode: "mcq",
+      durationSec: timeElapsed,
+      totalQuestions,
+      correctCount,
+    });
   };
 
   const calculateScore = () => {
