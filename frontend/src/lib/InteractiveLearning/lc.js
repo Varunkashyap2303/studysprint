@@ -33,7 +33,7 @@ export const quizSchema = z.array(
 );
 
 export const quizPrompt = (chunk, topic) => ([
-  { role: "system", content: "You write ADHD-friendly quizzes: concise, unambiguous, concrete. Use simple language. Provide: 2 MCQs and 1 short-answer." },
+  { role: "system", content: "You write ADHD-friendly quizzes: concise, unambiguous, concrete. Use simple language. Provide: 15 MCQs." },
   { role: "user", content:
 `Topic: ${topic}
 Text:
@@ -62,7 +62,7 @@ export const cardsPrompt = (chunk, topic) => ([
 Text:
 ${chunk}
 
-Return JSON array with 3-5 cards.
+Return JSON array with 15 cards.
 Card schema: {"front":"...","back":"...","hint":"(optional)","topic":"${topic}"}
 Return ONLY valid JSON. No backticks, no markdown, no commentary.` }
 ]);
