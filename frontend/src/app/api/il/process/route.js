@@ -17,7 +17,11 @@ export async function POST(req) {
   try {
     const body = await req.json().catch(() => ({}));
     const { key, useRAG = true, persist = true, docId } = body || {};
-    if (!key) return NextResponse.json({ error: "Missing `key` (S3 object key)" }, { status: 400 });
+    if (!key)
+      return NextResponse.json(
+        { error: "Missing `key` (S3 object key)" },
+        { status: 400 }
+      );
 
     // 1) Extract full text
     const fullText = await getPdfTextFromS3(key);
@@ -27,9 +31,9 @@ export async function POST(req) {
 
     // 3) Run agent with the BRIEF, but RAG-index using fullText under docId/key
     const result = await runAgentGraph({
-      pdfText: brief,          // small! → avoids memory spikes
-      useRAG,                  // retrieval augments from full text
-      docId: docId || key,     // doc id for the RAG index
+      pdfText: brief, // small! → avoids memory spikes
+      useRAG, // retrieval augments from full text
+      docId: docId || key, // doc id for the RAG index
     });
 
     const safe = AgenticOutputSchema.parse(result);
@@ -40,19 +44,27 @@ export async function POST(req) {
         .pop()
         .replace(/\.(pdf|docx|txt)$/i, "")}.json`;
 
-      await s3.send(new PutObjectCommand({
-        Bucket: BUCKET,
-        Key: outKey,
-        Body: Buffer.from(JSON.stringify(safe, null, 2)),
-        ContentType: "application/json",
-      }));
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: outKey,
+          Body: Buffer.from(JSON.stringify(safe, null, 2)),
+          ContentType: "application/json",
+        })
+      );
 
-      return NextResponse.json({ ...safe, saved_to: `s3://${BUCKET}/${outKey}` });
+      return NextResponse.json({
+        ...safe,
+        saved_to: `s3://${BUCKET}/${outKey}`,
+      });
     }
 
     return NextResponse.json(safe);
   } catch (err) {
     console.error("❌ /api/il/process failed:", err);
-    return NextResponse.json({ error: err?.message || String(err) }, { status: 500 });
+    return NextResponse.json(
+      { error: err?.message || String(err) },
+      { status: 500 }
+    );
   }
 }
